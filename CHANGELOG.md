@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.3.4 · 18/12/2026
+
+- **Seguridad > Archivo hosts:** ahora distingue entre líneas que solo *bloquean* una web (publicidad, telemetría, licencias de Adobe), que no son peligrosas, y las que la *redirigen* a otro servidor, que sí lo son. Las redirecciones a servidores externos y los bloqueos de webs de antivirus o de Windows Update salen como **Problema**; las que apuntan a equipos de tu red local se indican aparte.
+- **Inicio automático y Procesos:** en los programas sin firma se indica a qué **programa instalado** pertenecen (nombre y fabricante), para identificarlos sin tener que investigar.
+- Se reconocen los **envoltorios de servicio** (Windows Service Wrapper / WinSW), que muchos programas Java o Node.js usan para funcionar como servicio. Se explica qué son y qué programa arrancan, y se marcan como sospechosos si arrancan algo desde una carpeta temporal o de datos.
+
 ## 0.3.3 · 18/12/2026
 
 Menos falsos positivos en **Procesos** e **Inicio automático**:
