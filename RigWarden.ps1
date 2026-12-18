@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.3'
+$AppVersion = '0.3.4'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -38,6 +38,7 @@ $script:LogFile    = Join-Path $script:DataDir 'cambios.json'
 $script:ReviewFile = Join-Path $script:DataDir 'revisados.json'
 
 $script:SigCache       = @{}
+$script:InstalledProgs = $null
 $script:AutoList       = @()
 $script:AutoById       = @{}
 $script:ProcList       = @()
@@ -310,6 +311,76 @@ function Get-FileSignatureInfo([string]$Path) {
     return $r
 }
 
+function Get-InstalledProgramList {
+    # Programas instalados (Panel de control > Programas), con la carpeta donde están.
+    if ($null -ne $script:InstalledProgs) { return $script:InstalledProgs }
+    $list = New-Object 'System.Collections.Generic.List[object]'
+    $keys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+              'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+              'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*')
+    $roots = @()
+    foreach ($r in @($env:SystemDrive, [Environment]::GetFolderPath('ProgramFiles'), [Environment]::GetFolderPath('ProgramFilesX86'), $env:ProgramData, $env:SystemRoot)) {
+        if ($r) { $roots += $r.TrimEnd('\').ToLowerInvariant() }
+    }
+    foreach ($k in $keys) {
+        foreach ($e in @(Get-ItemProperty -Path $k -ErrorAction SilentlyContinue)) {
+            if (-not $e.DisplayName) { continue }
+            $dirs = @()
+            if ($e.InstallLocation) { $dirs += ("$($e.InstallLocation)").Trim('"', ' ') }
+            if ($e.UninstallString -and "$($e.UninstallString)" -notmatch '(?i)msiexec') {
+                $u = Resolve-CommandPath "$($e.UninstallString)"
+                if ($u) { $dirs += [IO.Path]::GetDirectoryName($u) }
+            }
+            foreach ($d in $dirs) {
+                if (-not $d) { continue }
+                $dl = $d.TrimEnd('\').ToLowerInvariant()
+                # Una carpeta demasiado general (C:\, Archivos de programa...) no identifica a nadie.
+                if ($dl.Length -lt 4 -or $roots -contains $dl) { continue }
+                $list.Add([pscustomobject]@{ Dir = $dl + '\'; Nombre = "$($e.DisplayName)"; Editor = "$($e.Publisher)"; Version = "$($e.DisplayVersion)" })
+            }
+        }
+    }
+    $script:InstalledProgs = $list.ToArray()
+    return $script:InstalledProgs
+}
+
+function Get-OwningProgram([string]$Path) {
+    if (-not $Path) { return $null }
+    $pl = $Path.ToLowerInvariant()
+    $best = $null
+    foreach ($e in (Get-InstalledProgramList)) {
+        if ($pl.StartsWith($e.Dir) -and (-not $best -or $e.Dir.Length -gt $best.Dir.Length)) { $best = $e }
+    }
+    return $best
+}
+
+function Get-ServiceWrapperInfo([string]$Path) {
+    # Detecta "envoltorios de servicio" como WinSW (Windows Service Wrapper), que convierten otro programa
+    # (a menudo Java o Node.js) en un servicio de Windows. Devuelve qué programa arrancan, según su .xml.
+    try {
+        $vi = (Get-Item -LiteralPath $Path -ErrorAction Stop).VersionInfo
+        $txt = "$($vi.FileDescription) $($vi.ProductName) $($vi.OriginalFilename) $($vi.InternalName)"
+        $xmlPath = [IO.Path]::ChangeExtension($Path, '.xml')
+        $isWrapper = $txt -match '(?i)Windows Service Wrapper|\bWinSW\b|WindowsService_dotNET|WindowsService\.exe'
+        $exe = ''; $wargs = ''
+        if (Test-FileQuiet $xmlPath) {
+            try {
+                [xml]$x = [IO.File]::ReadAllText($xmlPath)
+                if ($x.service) {
+                    $isWrapper = $true
+                    $exe  = "$($x.service.executable)".Trim()
+                    $wargs = "$($x.service.arguments)".Trim()
+                    $base = [IO.Path]::GetDirectoryName($Path)
+                    $exe  = $exe.Replace('%BASE%', $base)
+                    $wargs = $wargs.Replace('%BASE%', $base)
+                }
+            } catch { }
+        }
+        if (-not $isWrapper) { return $null }
+        return [pscustomobject]@{ Executable = $exe; Arguments = $wargs }
+    } catch { return $null }
+}
+
 function Test-QuickMicrosoft([string]$Path) {
     # Comprobación rápida para archivos dentro de C:\Windows (servicios y drivers del sistema).
     if (-not $Path) { return $false }
@@ -349,6 +420,24 @@ function Get-RiskAssessment {
             if ($tempLike) { $m.Add(@{ Nivel = 'Medio'; Texto = 'Se ejecuta desde una carpeta temporal, algo poco habitual en un programa legítimo.' }) }
             if ($inWin -and -not $Sig.EsMicrosoft -and -not $inDriverDirs) {
                 $m.Add(@{ Nivel = 'Medio'; Texto = "Está dentro de la carpeta de Windows aunque lo firma '$($Sig.Editor)', no Microsoft." })
+            }
+        }
+        if ($Sig.Estado -ne 'Firmado') {
+            $owner = Get-OwningProgram $Path
+            if ($owner) {
+                $who = $owner.Nombre
+                if ($owner.Editor) { $who += " (de $($owner.Editor))" }
+                $m.Add(@{ Nivel = 'Info'; Texto = "Pertenece al programa instalado '$who'. Si lo reconoces, es buena señal; si no, puedes buscar ese nombre en internet o desinstalarlo desde Configuración > Aplicaciones." })
+            }
+            $wrap = Get-ServiceWrapperInfo $Path
+            if ($wrap) {
+                $t = "Es un 'envoltorio de servicio' (Windows Service Wrapper, de código abierto): su único trabajo es arrancar otro programa como servicio, y suele venir sin firma. Algunos antivirus poco conocidos lo marcan por error porque ciertos mineros lo reutilizan; lo importante es qué programa arranca."
+                if ($wrap.Executable) { $t += " Arranca: $($wrap.Executable) $($wrap.Arguments)".TrimEnd() }
+                $m.Add(@{ Nivel = 'Info'; Texto = $t })
+                $we = ("$($wrap.Executable) $($wrap.Arguments)").ToLowerInvariant()
+                if ($we -match '\\appdata\\|\\temp\\|\\users\\public\\|\\programdata\\') {
+                    $m.Add(@{ Nivel = 'Alto'; Texto = 'El envoltorio arranca un programa guardado en una carpeta de datos o temporal, algo típico del malware.' })
+                }
             }
         }
         if (($script:SystemNames -contains $leaf) -and -not $inSysDirs -and $p -ne ($win + '\explorer.exe')) {
@@ -703,6 +792,36 @@ function Get-ProcessScan([int]$Seconds = 5) {
 # ----------------------------------------------------------------------------------------------
 #  Módulo: Seguridad
 # ----------------------------------------------------------------------------------------------
+function Get-HostsAnalysis([string[]]$Lines) {
+    # Clasifica las líneas del archivo hosts: bloqueos (inofensivos), redirecciones a la red local y
+    # redirecciones a otros servidores o bloqueos de webs de seguridad (peligrosos).
+    $secPattern = '(?i)(windowsupdate\.|update\.microsoft\.com|wdcp|smartscreen|definitionupdates|\.malwarebytes\.|kaspersky|\.eset\.|avast|\.avg\.com|bitdefender|norton|mcafee|sophos|virustotal|trendmicro|f-secure|emsisoft|hitmanpro|avira)'
+    $r = [pscustomobject]@{ Total = 0; Bloqueos = 0; Adobe = 0; RedirLocal = @(); RedirExterna = @(); Seguridad = @() }
+    foreach ($raw in $Lines) {
+        $l = "$raw"
+        $i = $l.IndexOf('#'); if ($i -ge 0) { $l = $l.Substring(0, $i) }
+        $l = $l.Trim()
+        if (-not $l) { continue }
+        $tok = @($l -split '\s+' | Where-Object { $_ })
+        if ($tok.Count -lt 2) { continue }
+        $ip = $tok[0].ToLowerInvariant()
+        $names = @($tok[1..($tok.Count - 1)])
+        if ($names.Count -eq 1 -and $names[0] -eq 'localhost' -and $ip -match '^(127\.0\.0\.1|::1)$') { continue }
+        $r.Total++
+        $isBlock = $ip -match '^(0\.0\.0\.0|127\.\d+\.\d+\.\d+|::1?|0:0:0:0:0:0:0:[01])$'
+        if ($isBlock) {
+            $r.Bloqueos++
+            if (($names -join ' ') -match '(?i)adobe') { $r.Adobe++ }
+            foreach ($n in $names) { if ($n -match $secPattern) { $r.Seguridad += "$n bloqueada" } }
+        } elseif ($ip -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|fe80:|fd)') {
+            $r.RedirLocal += "$($names -join ' ') -> $ip"
+        } else {
+            $r.RedirExterna += "$($names -join ' ') -> $ip"
+        }
+    }
+    return $r
+}
+
 function New-Check($Id, $Nombre, $Estado, $Detalle, $Explicacion, $AccionTexto = '', $Datos = $null) {
     return [pscustomobject]@{ Id = $Id; Nombre = $Nombre; Estado = $Estado; Detalle = $Detalle; Explicacion = $Explicacion; AccionTexto = $AccionTexto; Datos = $Datos }
 }
@@ -827,11 +946,37 @@ function Get-SecurityChecks {
 
     # 10. Archivo hosts
     $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
-    $exp = 'El archivo hosts decide a qué servidor va cada dirección web antes de preguntar a internet. El malware lo cambia para bloquear webs de antivirus o mandarte a páginas falsas.'
+    $exp = 'El archivo hosts decide a qué servidor va cada dirección web antes de preguntar a internet. Una línea puede hacer dos cosas: BLOQUEAR una web (la manda a 0.0.0.0 o 127.0.0.1, es decir, a ninguna parte) o REDIRIGIRLA a otro servidor. Bloquear lo usan programas legítimos (contra publicidad o telemetría). Redirigir es lo peligroso: el malware lo usa para mandarte a páginas falsas de tu banco o de tus cuentas, o para impedir que el antivirus se actualice.'
     try {
-        $lines = @(Get-Content -LiteralPath $hostsPath -ErrorAction Stop | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') -and $_ -notmatch '^\s*(127\.0\.0\.1|::1)\s+localhost\s*$' })
-        if ($lines.Count -eq 0) { $list += New-Check 'hosts' 'Archivo hosts' 'Correcto' 'Sin modificaciones.' $exp }
-        else { $list += New-Check 'hosts' 'Archivo hosts' 'Atención' ("Tiene $($lines.Count) línea(s) añadida(s): " + (($lines | Select-Object -First 5) -join ' | ')) ($exp + ' Algunos programas legítimos lo usan (por ejemplo, para bloquear publicidad). Si no lo reconoces, revísalo.') 'Abrir el archivo' }
+        $lines = @(Get-Content -LiteralPath $hostsPath -ErrorAction Stop)
+        $h = Get-HostsAnalysis $lines
+        if ($h.Total -eq 0) {
+            $list += New-Check 'hosts' 'Archivo hosts' 'Correcto' 'Sin modificaciones.' $exp
+        } else {
+            $parts = @()
+            if ($h.Bloqueos -gt 0) {
+                $b = "$($h.Bloqueos) web(s) bloqueada(s)"
+                if ($h.Adobe -gt 0) { $b += " ($($h.Adobe) de Adobe)" }
+                $parts += $b
+            }
+            if ($h.RedirLocal.Count -gt 0) { $parts += "$($h.RedirLocal.Count) dirigida(s) a equipos de tu red local" }
+            if ($h.RedirExterna.Count -gt 0) { $parts += "$($h.RedirExterna.Count) REDIRIGIDA(S) a otro servidor" }
+            if ($h.Seguridad.Count -gt 0) { $parts += "$($h.Seguridad.Count) web(s) de seguridad o actualizaciones bloqueada(s)" }
+            $detalle = $parts -join ' · '
+            $extra = ''
+            if ($h.RedirExterna.Count -gt 0 -or $h.Seguridad.Count -gt 0) {
+                $estado = 'Problema'
+                $ej = @($h.RedirExterna + $h.Seguridad | Select-Object -First 4)
+                $detalle += ': ' + ($ej -join ' | ')
+                $extra = ' Aquí hay líneas que redirigen webs a otro servidor o que bloquean webs de antivirus o de Windows Update. Si no las has puesto tú (o un programa que reconozcas), bórralas: abre el archivo con el botón de la derecha, borra esas líneas y guarda.'
+            } else {
+                $estado = 'Atención'
+                if ($h.RedirLocal.Count -gt 0) { $detalle += ': ' + ((@($h.RedirLocal) | Select-Object -First 3) -join ' | ') }
+                $extra = ' Aquí solo hay bloqueos (y, si acaso, nombres de equipos de tu propia red), así que no te redirige a ninguna web falsa.'
+                if ($h.Adobe -gt 0) { $extra += ' Los bloqueos de Adobe suelen venir de herramientas para usar Adobe sin licencia, que cortan su comprobación de activación. El bloqueo en sí no es dañino, pero ese tipo de herramientas son una vía habitual de entrada de malware: si no te suena, revisa el PC con un análisis completo.' }
+            }
+            $list += New-Check 'hosts' 'Archivo hosts' $estado $detalle ($exp + $extra) 'Abrir el archivo'
+        }
     } catch { }
 
     # 11. Proxy
@@ -1426,6 +1571,7 @@ function Show-AutoDetail {
 
 function Start-AutoScan {
     $script:SigCache = @{}
+    $script:InstalledProgs = $null
     Set-Busy 'Analizando...'
     $script:AutoList = @(Get-AutostartEntries { param($m) Set-Busy $m })
     Update-AutoGrid
@@ -1535,6 +1681,7 @@ function Show-ProcDetail {
 
 function Start-ProcScan {
     $script:SigCache = @{}
+    $script:InstalledProgs = $null
     Set-Busy 'Midiendo el uso de CPU durante 5 segundos... (no toques el PC)'
     $script:ProcList = @(Get-ProcessScan 5)
     Update-ProcGrid
