@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.2'
+$AppVersion = '0.3.3'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -63,7 +63,7 @@ $script:StrongPatterns = @(
     @{ P = '\biex\b|invoke-expression';                   N = 'Alto';  T = 'Ejecuta código que no está guardado en ningún archivo (Invoke-Expression).' },
     @{ P = '-w(indowstyle)?\s+h(id|idden)\b|--headless';  N = 'Alto';  T = 'Se abre en una ventana oculta para que no lo veas.' },
     @{ P = 'add-mppreference|set-mppreference';           N = 'Alto';  T = 'Modifica la configuración del antivirus (Microsoft Defender).' },
-    @{ P = 'https?://';                                   N = 'Medio'; T = 'Contiene una dirección de internet.' }
+    @{ P = 'https?://';                                   N = 'Medio'; T = 'Contiene una dirección de internet y el programa no tiene firma digital.'; SoloSinFirma = $true }
 )
 
 # ----------------------------------------------------------------------------------------------
@@ -296,6 +296,13 @@ function Get-FileSignatureInfo([string]$Path) {
                 default        { $estado = 'Firma no válida' }
             }
         } catch { $estado = 'No se pudo comprobar' }
+        # Las apps de la Microsoft Store llevan la firma en el paquete, no en el .exe, y viven en WindowsApps,
+        # una carpeta protegida en la que solo Windows puede escribir.
+        if ($estado -ne 'Firmado' -and $Path -match '(?i)\\Program Files\\WindowsApps\\([^\\]+)\\') {
+            $pkg = $Matches[1]
+            $estado = 'Firmado'
+            if ($pkg -match '^(?i)Microsoft\.') { $editor = 'Microsoft (app de la Microsoft Store)' } else { $editor = 'App de la Microsoft Store' }
+        }
         $isMs = ($estado -eq 'Firmado' -and $editor -match '^Microsoft')
         $r = [pscustomobject]@{ Estado = $estado; Editor = $editor; EsMicrosoft = $isMs; Existe = $true }
     }
@@ -350,27 +357,41 @@ function Get-RiskAssessment {
     }
 
     $targets = @(Get-ScriptTargets $Command | Where-Object { -not ($_.ToLowerInvariant().StartsWith($win + '\system32\') -and $_.ToLowerInvariant().EndsWith('.dll')) })
-    $isInterp = $script:Interpreters -contains $leaf
-    if ($IsProcess -and ($script:QuietInterpretersForProcesses -contains $leaf) -and $targets.Count -eq 0) { $isInterp = $false }
-    if ($isInterp) { $m.Add(@{ Nivel = 'Medio'; Texto = "Se ejecuta a través de $leaf, un programa que lanza scripts o comandos. Hay que mirar qué ejecuta." }) }
-
-    foreach ($sp in $script:StrongPatterns) {
-        if ($c -match $sp.P) { $m.Add(@{ Nivel = $sp.N; Texto = $sp.T }) }
-    }
+    $pf   = ([Environment]::GetFolderPath('ProgramFiles')).ToLowerInvariant()
+    $pf86 = ([Environment]::GetFolderPath('ProgramFilesX86')).ToLowerInvariant()
+    $targetReasons = @()
     foreach ($t in $targets) {
         $tl = $t.ToLowerInvariant()
         $inSystemFolder = $tl.StartsWith($win + '\system32\') -or $tl.StartsWith($win + '\syswow64\')
+        $inProgramFiles = ($pf -and $tl.StartsWith($pf + '\')) -or ($pf86 -and $tl.StartsWith($pf86 + '\'))
         if ($inSystemFolder) {
             # Scripts de la propia Windows (por ejemplo, los de Hotpatch): si los firma Microsoft, son legítimos.
             $ts = Get-FileSignatureInfo $t
             if ($ts.EsMicrosoft) { continue }
-            $m.Add(@{ Nivel = 'Medio'; Texto = "Ejecuta '$t', que está en la carpeta del sistema pero no tiene firma de Microsoft." })
+            $targetReasons += @{ Nivel = 'Medio'; Texto = "Ejecuta '$t', que está en la carpeta del sistema pero no tiene firma de Microsoft." }
+        } elseif ($inProgramFiles) {
+            # Scripts dentro de Archivos de programa: solo se instalan ahí con permisos de administrador. Es lo normal.
+            continue
+        } elseif ($tl -match '\\node_modules\\|\\npm-cache\\') {
+            $targetReasons += @{ Nivel = 'Medio'; Texto = "Ejecuta un paquete de Node.js ('$t'). Es habitual en herramientas de programación y asistentes de IA; si no usas nada de eso, revísalo." }
         } elseif ($tl -match '\\appdata\\|\\programdata\\|\\temp\\|\\users\\public\\' -or $tl.StartsWith($win + '\')) {
-            $m.Add(@{ Nivel = 'Alto'; Texto = "Ejecuta '$t', guardado en una carpeta poco habitual para eso." })
+            $targetReasons += @{ Nivel = 'Alto'; Texto = "Ejecuta '$t', guardado en una carpeta poco habitual para eso." }
         } else {
-            $m.Add(@{ Nivel = 'Medio'; Texto = "Ejecuta el archivo '$t'." })
+            $targetReasons += @{ Nivel = 'Medio'; Texto = "Ejecuta el archivo '$t'." }
         }
     }
+
+    $isInterp = $script:Interpreters -contains $leaf
+    if ($IsProcess -and ($script:QuietInterpretersForProcesses -contains $leaf) -and $targetReasons.Count -eq 0) { $isInterp = $false }
+    if ($isInterp) { $m.Add(@{ Nivel = 'Medio'; Texto = "Se ejecuta a través de $leaf, un programa que lanza scripts o comandos. Hay que mirar qué ejecuta." }) }
+
+    $signed = ($Sig.Existe -and $Sig.Estado -eq 'Firmado')
+    foreach ($sp in $script:StrongPatterns) {
+        # Las direcciones de internet solo cuentan en programas sin firma: los firmados las usan constantemente.
+        if ($sp.SoloSinFirma -and $signed) { continue }
+        if ($c -match $sp.P) { $m.Add(@{ Nivel = $sp.N; Texto = $sp.T }) }
+    }
+    foreach ($x in $targetReasons) { $m.Add($x) }
 
     $nivel = 'Normal'
     foreach ($x in $m) { if ($x.Nivel -eq 'Resto' -and $nivel -eq 'Normal') { $nivel = 'Resto' } }

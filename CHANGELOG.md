@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.3.3 · 18/12/2026
+
+Menos falsos positivos en **Procesos** e **Inicio automático**:
+
+- Las apps de la Microsoft Store (carpeta protegida `WindowsApps`) ya no salen como "Sin firma": su firma va en el paquete, no en el `.exe`.
+- Una dirección de internet en el comando solo cuenta como señal en programas **sin firma** (Steam, Discord y los gestores de errores de Corsair, Logitech u Opera las usan constantemente).
+- Los scripts dentro de *Archivos de programa* se consideran normales: solo se pueden poner ahí con permisos de administrador.
+- Los paquetes de Node.js (`node_modules`, `npm-cache`), habituales en herramientas de programación y asistentes de IA, salen como "Revisar" en lugar de "Sospechoso".
+
 ## 0.3.2 · 18/12/2026
 
 - Textos de ayuda generales: se han quitado las referencias a un equipo concreto en las explicaciones de exclusiones del antivirus, tareas programadas e Integridad de memoria.
