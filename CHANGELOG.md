@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.3.6 · 18/12/2026
+
+- **Programas > Comprobar qué tengo instalado:** ahora también detecta los programas que winget no reconoce, como los que se instalan solo para tu usuario (Discord, Opera GX...) y las apps de la Microsoft Store (Xbox, WhatsApp, Spotify). Para ello mira además la lista de programas instalados de Windows y los paquetes de la Store.
+
 ## 0.3.5 · 18/12/2026
 
 - **Gaming > Estado del equipo:** la gráfica integrada del procesador (Ryzen con gráficos, Intel UHD/Iris) se identifica como tal cuando hay una tarjeta gráfica aparte, y no se avisa por la antigüedad de su driver. En PCs de sobremesa se avisa si el monitor está enchufado a la placa base en lugar de a la tarjeta gráfica.

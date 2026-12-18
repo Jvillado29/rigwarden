@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.5'
+$AppVersion = '0.3.6'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -2056,8 +2056,69 @@ function Get-SelectedApps {
     return @($script:AppCatalog | Where-Object { $script:AppChecks[$_.Id] -and $script:AppChecks[$_.Id].IsChecked })
 }
 
+# Segunda vía de detección. winget no siempre reconoce los programas que se instalan solo para tu usuario
+# (Discord, Opera GX...) ni algunas apps de la Microsoft Store, así que también se mira la lista de
+# programas instalados de Windows (Arp) y los paquetes de la Store (Appx).
+$script:AppDetect = @{
+    'Google.Chrome' = @{ Arp = '^Google Chrome$' }
+    'Mozilla.Firefox.es-ES' = @{ Arp = '^Mozilla Firefox' }
+    'Brave.Brave' = @{ Arp = '^Brave$' }
+    'Opera.OperaGX' = @{ Arp = '^Opera GX' }
+    'Vivaldi.Vivaldi' = @{ Arp = '^Vivaldi$' }
+    'Valve.Steam' = @{ Arp = '^Steam$' }
+    'EpicGames.EpicGamesLauncher' = @{ Arp = '^Epic Games Launcher$' }
+    'ElectronicArts.EADesktop' = @{ Arp = '^EA app$' }
+    'Ubisoft.Connect' = @{ Arp = '^Ubisoft Connect$' }
+    'Blizzard.BattleNet' = @{ Arp = '^Battle\.net$' }
+    'RockstarGames.Launcher' = @{ Arp = '^Rockstar Games Launcher$' }
+    'GOG.Galaxy' = @{ Arp = '^GOG GALAXY' }
+    'RiotGames.Valorant.EU' = @{ Arp = '^VALORANT$' }
+    'RiotGames.LeagueOfLegends.EUW' = @{ Arp = '^League of Legends$' }
+    '9MV0B5HZVK9Z' = @{ Appx = 'Microsoft.GamingApp' }
+    'Playnite.Playnite' = @{ Arp = '^Playnite' }
+    'Discord.Discord' = @{ Arp = '^Discord$' }
+    'TeamSpeakSystems.TeamSpeakClient' = @{ Arp = '^TeamSpeak 3 Client' }
+    'Telegram.TelegramDesktop' = @{ Arp = '^Telegram Desktop' }
+    '9NKSQGP7F2NH' = @{ Appx = '5319275A.WhatsAppDesktop' }
+    'REALiX.HWiNFO' = @{ Arp = '^HWiNFO' }
+    'Guru3D.Afterburner' = @{ Arp = '^MSI Afterburner' }
+    'OBSProject.OBSStudio' = @{ Arp = '^OBS Studio' }
+    'CPUID.CPU-Z' = @{ Arp = 'CPU-Z' }
+    'TechPowerUp.GPU-Z' = @{ Arp = 'GPU-Z' }
+    'CrystalDewWorld.CrystalDiskInfo' = @{ Arp = '^CrystalDiskInfo' }
+    'VideoLAN.VLC' = @{ Arp = '^VLC media player' }
+    '9NCBCSZSJRSB' = @{ Appx = 'SpotifyAB.SpotifyMusic'; Arp = '^Spotify$' }
+    '7zip.7zip' = @{ Arp = '^7-Zip' }
+    'Bitwarden.Bitwarden' = @{ Arp = '^Bitwarden' }
+    'Malwarebytes.Malwarebytes' = @{ Arp = '^Malwarebytes' }
+    'Microsoft.PowerToys' = @{ Arp = '^PowerToys' }
+    'voidtools.Everything' = @{ Arp = '^Everything( \d|$)' }
+    'Notepad++.Notepad++' = @{ Arp = '^Notepad\+\+' }
+}
+$script:LocalArpNames = @()
+$script:LocalAppx = $null
+
+function Update-LocalAppInventory {
+    $names = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($k in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                     'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*')) {
+        foreach ($e in @(Get-ItemProperty -Path $k -ErrorAction SilentlyContinue)) {
+            if ($e.DisplayName) { $names.Add(("$($e.DisplayName)").Trim()) }
+        }
+    }
+    $script:LocalArpNames = $names.ToArray()
+    $script:LocalAppx = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    try { foreach ($a in @(Get-AppxPackage -ErrorAction Stop)) { [void]$script:LocalAppx.Add([string]$a.Name) } } catch { }
+}
+
 function Test-AppInstalled($App) {
-    return ($null -ne $script:InstalledApps -and $script:InstalledApps.Contains($App.Id))
+    if ($null -ne $script:InstalledApps -and $script:InstalledApps.Contains($App.Id)) { return $true }
+    $d = $script:AppDetect[$App.Id]
+    if (-not $d) { return $false }
+    if ($d.Appx -and $null -ne $script:LocalAppx -and $script:LocalAppx.Contains($d.Appx)) { return $true }
+    if ($d.Arp) { foreach ($n in $script:LocalArpNames) { if ($n -match $d.Arp) { return $true } } }
+    return $false
 }
 
 function Update-AppCount {
@@ -2085,6 +2146,7 @@ function Start-AppsCheck {
     if (-not $w) { return }
     Set-Busy 'Comprobando qué programas tienes instalados (puede tardar hasta un minuto)...'
     $script:InstalledApps = Get-InstalledAppIds $w
+    Update-LocalAppInventory
     $n = 0
     foreach ($a in $script:AppCatalog) {
         if (Test-AppInstalled $a) {
