@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.4'
+$AppVersion = '0.3.5'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -2217,7 +2217,7 @@ $script:GameTweaks = @(
     },
     [pscustomobject]@{
         Id = 'hags'; Nombre = 'Programación de GPU acelerada por hardware'; Impacto = 'Media'; Reinicio = 'requiere reiniciar'; Recomendado = $true; Aviso = ''
-        Desc = 'La tarjeta gráfica gestiona su propia memoria, lo que reduce algo el retraso. Imprescindible para la Generación de fotogramas (DLSS 3) de las NVIDIA RTX 40 y 50.'
+        Desc = 'La tarjeta gráfica gestiona su propia memoria, lo que reduce algo el retraso. Necesaria para la Generación de fotogramas de NVIDIA (DLSS, en las RTX 40 y 50); en gráficas AMD e Intel modernas también es compatible.'
         Available = { $true }
         Test  = { (Get-RegValueOr 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 1) -eq 2 }
         Apply = { Set-RegValueLogged 'Gaming' 'Programación de GPU acelerada por hardware activada' 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 'DWord' }
@@ -2303,17 +2303,26 @@ function Get-GamingChecks {
     } catch { }
     try {
         $gpus = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta|Mirror|DisplayLink|Indirect' })
+        # Gráficas integradas en el procesador (Ryzen con gráficos, Intel UHD/Iris/Arc integrada).
+        $igpuPattern = '(?i)^AMD Radeon\(TM\) Graphics$|Radeon\(TM\) (Vega \d+|\d+M) Graphics|^AMD Radeon\(TM\) \d{3}M$|Intel\(R\) (UHD|HD|Iris)|^Intel\(R\) Graphics$|^Intel\(R\) Arc\(TM\) Graphics$'
+        $hasDedicated = @($gpus | Where-Object { $_.Name -notmatch $igpuPattern }).Count -gt 0
         foreach ($g in $gpus) {
+            $isIgpu = $hasDedicated -and ($g.Name -match $igpuPattern)
             $days = $null
             if ($g.DriverDate) { $days = [int]((Get-Date) - [datetime]$g.DriverDate).TotalDays }
-            $t = "Gráfica: $($g.Name) · driver $($g.DriverVersion)"
+            if ($isIgpu) { $t = "Gráfica integrada del procesador: $($g.Name) · driver $($g.DriverVersion)" }
+            else { $t = "Gráfica: $($g.Name) · driver $($g.DriverVersion)" }
             if ($null -ne $days) { $t += " (de hace $days días)" }
-            if ($null -ne $days -and $days -gt 120) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'El driver tiene más de 4 meses. Actualízalo desde la NVIDIA App, AMD Software: Adrenalin o Intel Graphics: los drivers nuevos traen mejoras para los juegos recientes.' } }
+            if ($isIgpu) {
+                $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Es la gráfica que viene dentro del procesador. Como tienes una tarjeta gráfica aparte, los juegos usan esa otra; esta no influye en el rendimiento.' }
+            } elseif ($null -ne $days -and $days -gt 120) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'El driver tiene más de 4 meses. Actualízalo desde la NVIDIA App, AMD Software: Adrenalin o Intel Graphics: los drivers nuevos traen mejoras para los juegos recientes.' } }
             else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'El driver es reciente.' } }
             if ($g.CurrentRefreshRate) {
                 $hz = [int]$g.CurrentRefreshRate
                 $t2 = "Pantalla: $($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution) a $hz Hz"
-                if ($hz -le 60) { $r += [pscustomobject]@{ Ok = $false; Texto = $t2; Consejo = 'Si tu monitor es de 120, 144 Hz o más, Windows no lo está aprovechando. Ve a Configuración > Sistema > Pantalla > Pantalla avanzada y elige la frecuencia más alta. Usa un cable DisplayPort o HDMI 2.0 o superior.' } }
+                if ($isIgpu -and -not $script:IsLaptop) {
+                    $r += [pscustomobject]@{ Ok = $false; Texto = "$t2 (conectada a la gráfica integrada)"; Consejo = 'Esta pantalla está enchufada a la placa base, no a la tarjeta gráfica. Así los juegos rinden mucho peor. Conecta el cable del monitor a las salidas de la tarjeta gráfica (las de la parte de abajo de la caja, en horizontal).' }
+                } elseif ($hz -le 60) { $r += [pscustomobject]@{ Ok = $false; Texto = $t2; Consejo = 'Si tu monitor es de 120, 144 Hz o más, Windows no lo está aprovechando. Ve a Configuración > Sistema > Pantalla > Pantalla avanzada y elige la frecuencia más alta. Usa un cable DisplayPort o HDMI 2.0 o superior.' } }
                 else { $r += [pscustomobject]@{ Ok = $true; Texto = $t2; Consejo = 'Frecuencia de pantalla alta.' } }
             }
         }

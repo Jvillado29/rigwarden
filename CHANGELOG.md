@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.3.5 · 18/12/2026
+
+- **Gaming > Estado del equipo:** la gráfica integrada del procesador (Ryzen con gráficos, Intel UHD/Iris) se identifica como tal cuando hay una tarjeta gráfica aparte, y no se avisa por la antigüedad de su driver. En PCs de sobremesa se avisa si el monitor está enchufado a la placa base en lugar de a la tarjeta gráfica.
+- El texto de la Programación de GPU acelerada por hardware ya no habla solo de NVIDIA.
+
 ## 0.3.4 · 18/12/2026
 
 - **Seguridad > Archivo hosts:** ahora distingue entre líneas que solo *bloquean* una web (publicidad, telemetría, licencias de Adobe), que no son peligrosas, y las que la *redirigen* a otro servidor, que sí lo son. Las redirecciones a servidores externos y los bloqueos de webs de antivirus o de Windows Update salen como **Problema**; las que apuntan a equipos de tu red local se indican aparte.
