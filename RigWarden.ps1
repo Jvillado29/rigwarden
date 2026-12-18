@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.6'
+$AppVersion = '0.4.0'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -38,6 +38,11 @@ $script:LogFile    = Join-Path $script:DataDir 'cambios.json'
 $script:ReviewFile = Join-Path $script:DataDir 'revisados.json'
 
 $script:SigCache       = @{}
+$script:UndoNote       = ''
+$script:BloatChecks    = @{}
+$script:BloatFound     = @{}
+$script:PrivChecks     = @{}
+$script:PrivStatus     = @{}
 $script:InstalledProgs = $null
 $script:AutoList       = @()
 $script:AutoById       = @{}
@@ -178,7 +183,7 @@ function Remove-RegValueLogged([string]$Modulo, [string]$Descripcion, [string]$K
     Add-ChangeLog $Modulo $Descripcion 'RegValor' @{ Key = $KeyPath; Name = $Name; Backup = $bk }
 }
 
-$script:ReversibleTypes = @('PlanEnergia','RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
+$script:ReversibleTypes = @('AppxEliminada','PlanEnergia','RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
 
 function Undo-Change($Change) {
     $d = $Change.Datos
@@ -202,6 +207,9 @@ function Undo-Change($Change) {
             }
         }
         'Firewall'          { Set-NetFirewallProfile -Name $d.Perfil -Enabled False -ErrorAction Stop }
+        'AppxEliminada'     {
+            if (-not (Restore-AppxPackage $d)) { $script:UndoNote = "No se ha podido reinstalar '$($d.Nombre)' automáticamente, así que se ha abierto su página en la Microsoft Store: pulsa Obtener para instalarla." }
+        }
         'PlanEnergia'       {
             if (-not $d.Anterior) { throw 'No se guardó cuál era el plan de energía anterior.' }
             & powercfg.exe /setactive $d.Anterior | Out-Null
@@ -1214,6 +1222,42 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
+      <TabItem Header="  Limpieza  ">
+        <Grid Margin="12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <TextBlock x:Name="TxtCleanIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <WrapPanel Grid.Row="1">
+            <Button x:Name="BtnCleanAuto" Style="{StaticResource Primary}" Content="Limpieza recomendada" ToolTip="Quita las apps preinstaladas recomendadas y aplica todos los ajustes recomendados de privacidad y anuncios."/>
+            <Button x:Name="BtnCleanApply" Content="Aplicar seleccionados"/>
+            <Button x:Name="BtnCleanRec" Content="Marcar los recomendados"/>
+            <Button x:Name="BtnCleanRefresh" Content="Comprobar estado"/>
+            <TextBlock x:Name="TxtCleanCount" Margin="8,6,0,8" FontWeight="SemiBold"/>
+          </WrapPanel>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,8,0">
+              <TextBlock Text="Apps preinstaladas" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,4,0,2"/>
+              <TextBlock Text="Solo aparecen las que tienes instaladas. Las apps importantes (Microsoft Store, Xbox, Calculadora, Fotos, Seguridad de Windows...) nunca se tocan." TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,8"/>
+              <StackPanel x:Name="PanelBloat"/>
+              <TextBlock Text="Privacidad y anuncios" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,10,0,2"/>
+              <TextBlock Text="Ajustes de Windows para quitar publicidad y reducir los datos que se envían a Microsoft. No afectan a la seguridad ni a las actualizaciones." TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,8"/>
+              <StackPanel x:Name="PanelPriv"/>
+              <TextBlock Text="Liberar espacio" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,10,0,6"/>
+              <Border Style="{StaticResource Detail}" Margin="0,0,10,10">
+                <StackPanel>
+                  <TextBlock x:Name="TxtTempInfo" TextWrapping="Wrap" Text="Pulsa &quot;Calcular espacio&quot; para ver cuánto ocupan los archivos temporales que ya no hacen falta."/>
+                  <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="BtnTempScan" Content="Calcular espacio"/>
+                    <Button x:Name="BtnTempClean" Content="Borrar archivos temporales" IsEnabled="False"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
       <TabItem Header="  Gaming  ">
         <Grid Margin="12">
           <Grid.RowDefinitions>
@@ -1332,6 +1376,7 @@ function Get-IntroTexts {
         Auto  = 'Aquí aparece todo lo que se pone en marcha solo al encender el PC o iniciar sesión: programas, tareas programadas, servicios y drivers que no son de Windows. Pulsa "Analizar", haz clic en una fila y lee la explicación de abajo antes de decidir. Colores: rojo = sospechoso, amarillo = conviene revisarlo, gris = restos de programas desinstalados, blanco = normal.'
         Proc  = 'Muestra los programas que se están ejecutando ahora, cuánta CPU consumen y si tienen firma digital. Algunos mineros se esconden cuando abres el Administrador de tareas; esta herramienta no se llama así, por lo que no la detectan. Ten el PC unos minutos sin tocar antes de analizar para pillarlos.'
         Sec   = 'Revisa los puntos que suele atacar el malware: el antivirus y sus exclusiones, bloqueos del sistema, el firewall, el archivo hosts... Haz clic en una comprobación para ver qué significa y, si hay un problema, pulsa el botón de la derecha para solucionarlo.'
+        Clean = 'Quita lo que Windows trae y casi nadie usa: apps preinstaladas, anuncios del menú Inicio y de la pantalla de bloqueo, y la recopilación de datos. Pulsa "Limpieza recomendada" para hacerlo de una vez, o marca solo lo que quieras. Cada opción explica qué hace, y todo se puede deshacer desde la pestaña Deshacer.'
         Game  = 'Ajustes de Windows que mejoran la experiencia de juego. Pulsa "Optimizar automáticamente" para activar de una vez todos los recomendados, o marca solo los que quieras. Cada tarjeta explica qué hace y cuánto mejora, y todo se puede deshacer desde la pestaña Deshacer. Arriba verás si la RAM, el driver de la gráfica o la pantalla están rindiendo al máximo: eso no se cambia desde Windows, pero te explicamos cómo hacerlo.'
         Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar qué tengo instalado" para ver cuáles tienes ya.'
         Undo  = 'Cada cambio que haces con esta herramienta queda apuntado aquí junto con una copia de seguridad, para poder deshacerlo. Además, puedes crear un punto de restauración de Windows: una "foto" del sistema a la que volver si algo sale mal.'
@@ -1362,6 +1407,16 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Reactivar: deshace una desactivación.
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
+
+== Limpieza ==
+
+La pestaña Limpieza quita lo que Windows trae y casi nadie usa:
+
+  Apps preinstaladas: Noticias, Consejos, Solitario, Clipchamp, Candy Crush... Solo aparecen las que tienes. Se quitan para tu usuario y se pueden volver a instalar desde la pestaña Deshacer o desde la Microsoft Store. Las apps importantes (Microsoft Store, Xbox, Calculadora, Fotos, Seguridad de Windows, Edge...) nunca se tocan.
+  Privacidad y anuncios: quita las sugerencias del menú Inicio, los anuncios de la pantalla de bloqueo, los resultados de Bing al buscar, los Widgets, y reduce los datos que se envían a Microsoft. Son ajustes del registro que se deshacen con un clic.
+  Liberar espacio: borra archivos temporales que ya no hacen falta. No toca tus archivos.
+
+Hay cosas que RigWarden no hace a propósito, aunque otros "debloaters" sí: desactivar Windows Update o Defender, borrar Edge o la Microsoft Store, o apagar servicios del sistema en bloque. Ahorran muy poco y suelen romper cosas (actualizaciones, juegos de Xbox, la Store) de formas difíciles de arreglar.
 
 == Gaming ==
 
@@ -2591,6 +2646,487 @@ function Start-GameApplySelected {
     Invoke-GameTweaks $sel 'Se van a aplicar estos ajustes:'
 }
 
+# --- Pestaña: Limpieza (debloat) --------------------------------------------------------------
+# Apps preinstaladas que se pueden quitar sin romper nada. Nunca se tocan: la Microsoft Store, el
+# Instalador de aplicación (winget), Xbox y Game Bar, Calculadora, Fotos, Bloc de notas, Recortes,
+# Terminal, Edge, Seguridad de Windows ni las bibliotecas del sistema (VCLibs, UI.Xaml...).
+function New-BloatItem([string]$Id, [string]$Nombre, [string[]]$Pkg, [string]$Desc, [switch]$Rec) {
+    return [pscustomobject]@{ Id = $Id; Nombre = $Nombre; Pkg = $Pkg; Desc = $Desc; Recomendado = [bool]$Rec }
+}
+
+$script:BloatApps = @(
+    New-BloatItem 'news'      'Noticias de Microsoft'        @('Microsoft.BingNews')                 'Noticias de MSN con publicidad. Se pueden leer igual en el navegador.' -Rec
+    New-BloatItem 'weather'   'El Tiempo de Microsoft'       @('Microsoft.BingWeather')              'App del tiempo de MSN. Si la usas a menudo, déjala.' -Rec
+    New-BloatItem 'bingsrch'  'Búsqueda de Bing'             @('Microsoft.BingSearch')               'App que lleva las búsquedas de Windows a Bing. Quitarla no afecta a la búsqueda de archivos del PC.' -Rec
+    New-BloatItem 'gethelp'   'Obtener ayuda'                @('Microsoft.GetHelp')                  'Chat de soporte de Microsoft. Casi nadie lo usa.' -Rec
+    New-BloatItem 'tips'      'Consejos'                     @('Microsoft.Getstarted')               'Trucos y anuncios de funciones de Windows.' -Rec
+    New-BloatItem 'solitaire' 'Microsoft Solitaire Collection' @('Microsoft.MicrosoftSolitaireCollection') 'Solitario con anuncios y suscripción de pago.' -Rec
+    New-BloatItem 'feedback'  'Centro de opiniones'          @('Microsoft.WindowsFeedbackHub')       'Para enviar sugerencias a Microsoft.' -Rec
+    New-BloatItem 'movies'    'Películas y TV'               @('Microsoft.ZuneVideo')                'Tienda de películas de Microsoft, ya cerrada. Para ver vídeos sirve el Reproductor multimedia o VLC.' -Rec
+    New-BloatItem 'office'    'Microsoft 365 (Office)'       @('Microsoft.MicrosoftOfficeHub')       'No es Office: es un acceso a la web de Office y a la suscripción. Si tienes Office instalado, sigue funcionando igual.' -Rec
+    New-BloatItem 'skype'     'Skype'                        @('Microsoft.SkypeApp')                 'Skype cerró en 2025; Microsoft lo sustituyó por Teams.' -Rec
+    New-BloatItem 'people'    'Contactos'                    @('Microsoft.People')                   'Agenda de contactos antigua de Windows 10.' -Rec
+    New-BloatItem 'maps'      'Mapas'                        @('Microsoft.WindowsMaps')              'Mapas sin conexión. Google Maps en el navegador hace lo mismo.' -Rec
+    New-BloatItem 'mixedr'    'Portal de realidad mixta'     @('Microsoft.MixedReality.Portal')      'Solo sirve para las gafas de realidad mixta de Windows, ya descatalogadas.' -Rec
+    New-BloatItem '3d'        'Visor 3D, Paint 3D y 3D Builder' @('Microsoft.Microsoft3DViewer', 'Microsoft.MSPaint', 'Microsoft.3DBuilder', 'Microsoft.Print3D') 'Apps de modelos 3D de Windows 10, abandonadas por Microsoft. El Paint de siempre no se toca.' -Rec
+    New-BloatItem 'cortana'   'Cortana'                      @('Microsoft.549981C3F5F10')            'El asistente antiguo de Windows, ya retirado.' -Rec
+    New-BloatItem 'oldw10'    'Apps antiguas de Windows 10'  @('Microsoft.Messaging', 'Microsoft.OneConnect', 'Microsoft.Wallet') 'Mensajería, Wi-Fi de pago y Cartera: restos de Windows 10 que ya no funcionan.' -Rec
+    New-BloatItem 'clipchamp' 'Clipchamp'                    @('Clipchamp.Clipchamp')                'Editor de vídeo online. Quítalo si no editas vídeos.' -Rec
+    New-BloatItem 'pad'       'Power Automate'               @('Microsoft.PowerAutomateDesktop')     'Para automatizar tareas de oficina. En un PC de casa no se usa.' -Rec
+    New-BloatItem 'devhome'   'Dev Home'                     @('Microsoft.Windows.DevHome')          'Panel para programadores que Microsoft ha dejado de desarrollar.' -Rec
+    New-BloatItem 'king'      'Juegos de King (Candy Crush...)' @('king.com.*')                      'Juegos con compras dentro que Windows instala por su cuenta como publicidad.' -Rec
+    New-BloatItem 'todo'      'Microsoft To Do'              @('Microsoft.Todos')                    'Lista de tareas. Quítala solo si no la usas.'
+    New-BloatItem 'teams'     'Microsoft Teams'              @('MicrosoftTeams', 'MSTeams')          'Chat y videollamadas. Quítalo solo si no lo usas para clase o trabajo.'
+    New-BloatItem 'outlook'   'Outlook (nuevo), Correo y Calendario' @('Microsoft.OutlookForWindows', 'Microsoft.windowscommunicationsapps') 'Apps de correo de Windows. Quítalas solo si lees el correo en el navegador o con otro programa.'
+    New-BloatItem 'phone'     'Enlace móvil'                 @('Microsoft.YourPhone')                'Conecta el móvil al PC para ver notificaciones y fotos. Quítalo solo si no lo usas.'
+    New-BloatItem 'copilot'   'Copilot'                      @('Microsoft.Copilot')                  'El asistente de IA de Microsoft. Quítalo si no lo usas; se puede volver a instalar desde la Store.'
+    New-BloatItem 'family'    'Microsoft Family Safety'      @('MicrosoftCorporationII.MicrosoftFamily') 'Control parental. Si gestionas la cuenta de un menor, déjalo.'
+    New-BloatItem 'social'    'TikTok, Instagram, Facebook y Messenger' @('BytedancePte.Ltd.TikTok', 'Facebook.Instagram*', 'Facebook.Facebook*', 'FACEBOOK.*') 'A veces vienen preinstaladas como publicidad. Quítalas solo si no las usas en el PC.'
+    New-BloatItem 'video'     'Disney+, Prime Video y Netflix' @('Disney.*', 'AmazonVideo.PrimeVideo', '4DF9E0F8.Netflix') 'Apps de series que a veces vienen preinstaladas. Quítalas solo si no las usas en el PC.'
+    New-BloatItem 'linkedin'  'LinkedIn'                     @('7EE7776C.LinkedInforWindows')        'Red social profesional, a veces preinstalada.'
+)
+
+# Ajustes de privacidad y anuncios. Todos son valores del registro que se pueden deshacer.
+$script:CdmKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+
+function Test-RegValuesEqual([string]$Key, [string[]]$Names, $Value, $Default) {
+    foreach ($n in $Names) { if ("$(Get-RegValueOr $Key $n $Default)" -ne "$Value") { return $false } }
+    return $true
+}
+
+function Set-RegValuesLogged([string]$Descripcion, [string]$Key, [string[]]$Names, $Value) {
+    foreach ($n in $Names) { Set-RegValueLogged 'Limpieza' "$Descripcion ($n)" $Key $n $Value 'DWord' }
+}
+
+$script:PrivTweaks = @(
+    [pscustomobject]@{
+        Id = 'ads'; Nombre = 'Quitar anuncios y sugerencias de Windows'; Impacto = 'Menos anuncios'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Quita las "aplicaciones sugeridas" del menú Inicio, los consejos que aparecen como notificaciones y el contenido promocionado de Configuración.'
+        Available = { $true }
+        Test  = { Test-RegValuesEqual $script:CdmKey @('SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled', 'SubscribedContent-338393Enabled', 'SubscribedContent-353694Enabled', 'SubscribedContent-353696Enabled', 'SystemPaneSuggestionsEnabled', 'SoftLandingEnabled') 0 1 }
+        Apply = { Set-RegValuesLogged 'Anuncios y sugerencias de Windows desactivados' $script:CdmKey @('SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled', 'SubscribedContent-338393Enabled', 'SubscribedContent-353694Enabled', 'SubscribedContent-353696Enabled', 'SystemPaneSuggestionsEnabled', 'SoftLandingEnabled') 0 }
+    },
+    [pscustomobject]@{
+        Id = 'silent'; Nombre = 'Impedir que Windows instale apps de publicidad'; Impacto = 'Menos apps basura'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Windows instala por su cuenta juegos y apps patrocinadas (Candy Crush, TikTok...). Con esto deja de hacerlo, y las que quites no vuelven.'
+        Available = { $true }
+        Test  = { Test-RegValuesEqual $script:CdmKey @('SilentInstalledAppsEnabled', 'PreInstalledAppsEnabled', 'OemPreInstalledAppsEnabled') 0 1 }
+        Apply = { Set-RegValuesLogged 'Instalación automática de apps patrocinadas desactivada' $script:CdmKey @('SilentInstalledAppsEnabled', 'PreInstalledAppsEnabled', 'OemPreInstalledAppsEnabled') 0 }
+    },
+    [pscustomobject]@{
+        Id = 'lock'; Nombre = 'Quitar anuncios de la pantalla de bloqueo'; Impacto = 'Menos anuncios'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Quita los textos, curiosidades y anuncios que aparecen sobre la imagen de la pantalla de bloqueo. La imagen se mantiene.'
+        Available = { $true }
+        Test  = { Test-RegValuesEqual $script:CdmKey @('RotatingLockScreenOverlayEnabled', 'SubscribedContent-338387Enabled') 0 1 }
+        Apply = { Set-RegValuesLogged 'Anuncios de la pantalla de bloqueo desactivados' $script:CdmKey @('RotatingLockScreenOverlayEnabled', 'SubscribedContent-338387Enabled') 0 }
+    },
+    [pscustomobject]@{
+        Id = 'adid'; Nombre = 'Desactivar el identificador de publicidad'; Impacto = 'Privacidad'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Windows asigna a tu cuenta un código para que las apps te muestren anuncios personalizados. Sin él, los anuncios siguen, pero no se basan en lo que haces.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 1) -eq 0 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Identificador de publicidad desactivado' 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 0 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'tailored'; Nombre = 'Desactivar las experiencias personalizadas'; Impacto = 'Privacidad'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Impide que Microsoft use tus datos de diagnóstico para mostrarte consejos, anuncios y recomendaciones a medida.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy' 'TailoredExperiencesWithDiagnosticDataEnabled' 1) -eq 0 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Experiencias personalizadas desactivadas' 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy' 'TailoredExperiencesWithDiagnosticDataEnabled' 0 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'telemetry'; Nombre = 'Reducir los datos de diagnóstico al mínimo'; Impacto = 'Privacidad'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Windows solo enviará a Microsoft los datos imprescindibles para las actualizaciones y la seguridad. En Configuración aparecerá el aviso "Tu organización administra algunas opciones": es normal.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 3) -eq 0 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Datos de diagnóstico reducidos al mínimo' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 0 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'activity'; Nombre = 'Desactivar el historial de actividad'; Impacto = 'Privacidad'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Windows deja de guardar qué programas y archivos abres y cuándo.'
+        Available = { $true }
+        Test  = { Test-RegValuesEqual 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' @('PublishUserActivities', 'UploadUserActivities') 0 1 }
+        Apply = { Set-RegValuesLogged 'Historial de actividad desactivado' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' @('PublishUserActivities', 'UploadUserActivities') 0 }
+    },
+    [pscustomobject]@{
+        Id = 'bing'; Nombre = 'Quitar los resultados de Bing del menú Inicio'; Impacto = 'Búsqueda más rápida'; Reinicio = 'requiere cerrar sesión'; Recomendado = $true; Aviso = ''
+        Desc = 'Al buscar en el menú Inicio solo aparecerán tus programas, archivos y ajustes, sin resultados de internet. Es más rápido y no envía lo que escribes.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 0) -eq 1 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Resultados de Bing quitados del menú Inicio' 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'widgets'; Nombre = 'Quitar Widgets y noticias de la barra de tareas'; Impacto = 'Menos programas en segundo plano'; Reinicio = 'requiere cerrar sesión'; Recomendado = $true; Aviso = ''
+        Desc = 'Quita el panel de noticias, tiempo y bolsa de la barra de tareas (Widgets en Windows 11, "Noticias e intereses" en Windows 10). Además deja de consumir memoria en segundo plano.'
+        Available = { $true }
+        Test  = {
+            if ($script:WinBuild -ge 22000) { (Get-RegValueOr 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 1) -eq 0 }
+            else { (Get-RegValueOr 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds' 'EnableFeeds' 1) -eq 0 }
+        }
+        Apply = {
+            if ($script:WinBuild -ge 22000) { Set-RegValueLogged 'Limpieza' 'Widgets desactivados' 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0 'DWord' }
+            else { Set-RegValueLogged 'Limpieza' 'Noticias e intereses desactivado' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds' 'EnableFeeds' 0 'DWord' }
+        }
+    },
+    [pscustomobject]@{
+        Id = 'setup'; Nombre = 'Quitar el aviso "Terminemos de configurar tu dispositivo"'; Impacto = 'Menos molestias'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Es la pantalla azul que aparece tras algunas actualizaciones para ofrecerte OneDrive, Microsoft 365 o Game Pass.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled' 1) -eq 0 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Aviso de terminar la configuración desactivado' 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled' 0 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'recall'; Nombre = 'Desactivar Recall'; Impacto = 'Privacidad'; Reinicio = 'requiere reiniciar'; Recomendado = $true; Aviso = ''
+        Desc = 'Recall hace capturas de pantalla continuas para que puedas buscar "lo que viste". Solo existe en los PC Copilot+; en el resto no cambia nada.'
+        Available = { $script:WinBuild -ge 26100 }
+        Test  = { (Get-RegValueOr 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 0) -eq 1 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Recall desactivado' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'copilot'; Nombre = 'Desactivar el Copilot integrado'; Impacto = 'Menos IA integrada'; Reinicio = 'requiere cerrar sesión'; Recomendado = $false; Aviso = ''
+        Desc = 'Desactiva el Copilot integrado en Windows 11. En las versiones más nuevas Copilot es una app aparte: para quitarla del todo, márcala también en "Apps preinstaladas".'
+        Available = { $script:WinBuild -ge 22000 }
+        Test  = { (Get-RegValueOr 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 0) -eq 1 }
+        Apply = { Set-RegValueLogged 'Limpieza' 'Copilot integrado desactivado' 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 'DWord' }
+    }
+)
+
+# --- Tarjetas de ajustes ---
+function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Status, [scriptblock]$OnClick, [string]$MetaLabel) {
+    $wrap = New-Object System.Windows.Controls.WrapPanel
+    foreach ($t in $Tweaks) {
+        $card = New-Object System.Windows.Controls.Border
+        $card.Background = New-Brush '#FFFFFF'
+        $card.BorderBrush = New-Brush '#C9D3DD'
+        $card.BorderThickness = [System.Windows.Thickness]::new(1)
+        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
+        $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
+        $card.Width = 340
+        $sp = New-Object System.Windows.Controls.StackPanel
+
+        $cb = New-Object System.Windows.Controls.CheckBox
+        $cb.Content = $t.Nombre
+        $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $cb.Tag = $t.Id
+        $cb.Add_Click($OnClick)
+        [void]$sp.Children.Add($cb)
+
+        $d = New-Object System.Windows.Controls.TextBlock
+        $d.Text = $t.Desc
+        $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $d.FontSize = 12
+        $d.Foreground = New-Brush '#444444'
+        $d.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
+        [void]$sp.Children.Add($d)
+
+        $meta = ''
+        if ($t.Impacto) { $meta = $MetaLabel + $t.Impacto }
+        if ($t.Reinicio) { if ($meta) { $meta += ' · ' }; $meta += $t.Reinicio }
+        if ($t.Recomendado) { if ($meta) { $meta += ' · ' }; $meta += 'Recomendado' }
+        if ($meta) {
+            $m = New-Object System.Windows.Controls.TextBlock
+            $m.Text = $meta
+            $m.TextWrapping = [System.Windows.TextWrapping]::Wrap
+            $m.FontSize = 11
+            $m.Foreground = New-Brush '#1F4E79'
+            $m.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+            [void]$sp.Children.Add($m)
+        }
+
+        if ($t.Aviso) {
+            $w = New-Object System.Windows.Controls.TextBlock
+            $w.Text = 'Atención: ' + $t.Aviso
+            $w.TextWrapping = [System.Windows.TextWrapping]::Wrap
+            $w.FontSize = 12
+            $w.Foreground = New-Brush '#A4262C'
+            $w.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+            [void]$sp.Children.Add($w)
+        }
+
+        $st = New-Object System.Windows.Controls.TextBlock
+        $st.FontSize = 12
+        $st.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $st.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+        [void]$sp.Children.Add($st)
+
+        $card.Child = $sp
+        [void]$wrap.Children.Add($card)
+        $Checks[$t.Id] = $cb
+        $Status[$t.Id] = $st
+    }
+    return $wrap
+}
+
+function Update-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Status, [string]$ActiveText) {
+    foreach ($t in $Tweaks) {
+        $s = Get-TweakState $t
+        $cb = $Checks[$t.Id]
+        $st = $Status[$t.Id]
+        if (-not $s.Disponible) {
+            $st.Text = 'No disponible en tu versión de Windows'
+            $st.Foreground = New-Brush '#888888'
+            $cb.IsChecked = $false; $cb.IsEnabled = $false
+        } elseif ($s.Activo) {
+            $st.Text = $ActiveText
+            $st.Foreground = New-Brush '#2E7D32'
+            $cb.IsChecked = $false; $cb.IsEnabled = $false
+        } else {
+            $st.Text = 'Sin aplicar'
+            $st.Foreground = New-Brush '#B26A00'
+            $cb.IsEnabled = $true
+        }
+    }
+}
+
+# --- Apps preinstaladas ---
+function Get-InstalledBloat {
+    $all = @()
+    try { $all = @(Get-AppxPackage -ErrorAction Stop | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable }) } catch { return @() }
+    $out = @()
+    foreach ($b in $script:BloatApps) {
+        $found = @()
+        foreach ($p in $b.Pkg) { $found += @($all | Where-Object { $_.Name -like $p }) }
+        $found = @($found | Sort-Object PackageFullName -Unique)
+        if ($found.Count -gt 0) { $out += [pscustomobject]@{ Def = $b; Packages = $found } }
+    }
+    return $out
+}
+
+function Build-BloatPanel {
+    $panel = $script:UI.PanelBloat
+    $panel.Children.Clear()
+    $script:BloatChecks = @{}
+    $script:BloatFound = @{}
+    $items = @(Get-InstalledBloat)
+    if ($items.Count -eq 0) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = 'No queda ninguna app preinstalada de la lista. Todo limpio.'
+        $tb.Foreground = New-Brush '#2E7D32'
+        $tb.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $tb.Margin = [System.Windows.Thickness]::new(0, 0, 0, 10)
+        [void]$panel.Children.Add($tb)
+        return
+    }
+    $wrap = New-Object System.Windows.Controls.WrapPanel
+    foreach ($it in $items) {
+        $b = $it.Def
+        $card = New-Object System.Windows.Controls.Border
+        $card.Background = New-Brush '#FFFFFF'
+        $card.BorderBrush = New-Brush '#C9D3DD'
+        $card.BorderThickness = [System.Windows.Thickness]::new(1)
+        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
+        $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
+        $card.Width = 285
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $cb = New-Object System.Windows.Controls.CheckBox
+        $cb.Content = $b.Nombre
+        $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $cb.Tag = $b.Id
+        $cb.Add_Click({ Invoke-Safe { Update-CleanCount } })
+        [void]$sp.Children.Add($cb)
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = $b.Desc
+        $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $tb.FontSize = 12
+        $tb.Foreground = New-Brush '#444444'
+        $tb.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
+        [void]$sp.Children.Add($tb)
+        $m = New-Object System.Windows.Controls.TextBlock
+        if ($b.Recomendado) { $m.Text = 'Recomendado quitarla' } else { $m.Text = 'Quítala solo si no la usas' }
+        $m.FontSize = 11
+        $m.Foreground = New-Brush '#1F4E79'
+        $m.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+        [void]$sp.Children.Add($m)
+        $card.Child = $sp
+        [void]$wrap.Children.Add($card)
+        $script:BloatChecks[$b.Id] = $cb
+        $script:BloatFound[$b.Id] = $it
+    }
+    [void]$panel.Children.Add($wrap)
+}
+
+function Remove-BloatItem($Item) {
+    # Se quita para tu usuario. No se borra la copia de Windows, así que se puede volver a instalar
+    # desde la pestaña Deshacer o desde la Microsoft Store.
+    $errors = @()
+    foreach ($p in $Item.Packages) {
+        try {
+            Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop
+            Add-ChangeLog 'Limpieza' "App quitada: $($Item.Def.Nombre) ($($p.Name))" 'AppxEliminada' @{ Nombre = $Item.Def.Nombre; Paquete = $p.Name; PFN = $p.PackageFamilyName }
+        } catch { $errors += "$($p.Name): $($_.Exception.Message)" }
+    }
+    if ($errors.Count -gt 0) { throw ($errors -join '; ') }
+}
+
+function Restore-AppxPackage($Datos) {
+    try {
+        Add-AppxPackage -RegisterByFamilyName -MainPackage $Datos.PFN -ErrorAction Stop
+        return $true
+    } catch {
+        Start-Process ("ms-windows-store://pdp/?PFN=" + $Datos.PFN)
+        return $false
+    }
+}
+
+# --- Liberar espacio ---
+function Get-TempTargets {
+    return @(
+        [pscustomobject]@{ Nombre = 'Archivos temporales de tu usuario'; Ruta = $env:TEMP },
+        [pscustomobject]@{ Nombre = 'Archivos temporales de Windows'; Ruta = (Join-Path $env:SystemRoot 'Temp') },
+        [pscustomobject]@{ Nombre = 'Descargas de Windows Update ya usadas'; Ruta = (Join-Path $env:SystemRoot 'SoftwareDistribution\Download') }
+    )
+}
+
+function Get-OldFiles([string]$Path) {
+    # Solo cuenta archivos de hace más de un día: los recientes pueden estar en uso por un instalador.
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return @() }
+    $limit = (Get-Date).AddDays(-1)
+    return @(Get-ChildItem -LiteralPath $Path -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt $limit })
+}
+
+function Format-Size([double]$Bytes) {
+    if ($Bytes -ge 1GB) { return ('{0:N1} GB' -f ($Bytes / 1GB)) }
+    if ($Bytes -ge 1MB) { return ('{0:N0} MB' -f ($Bytes / 1MB)) }
+    return ('{0:N0} KB' -f ($Bytes / 1KB))
+}
+
+function Show-TempInfo {
+    Set-Busy 'Calculando el espacio que ocupan los archivos temporales...'
+    $lines = @(); $total = 0
+    foreach ($t in (Get-TempTargets)) {
+        $sum = 0
+        foreach ($f in (Get-OldFiles $t.Ruta)) { $sum += $f.Length }
+        $total += $sum
+        $lines += "  $($t.Nombre): $(Format-Size $sum)"
+    }
+    $script:UI.TxtTempInfo.Text = "Se pueden liberar $(Format-Size $total):`n" + ($lines -join "`n")
+    $script:UI.BtnTempClean.IsEnabled = ($total -gt 0)
+    Clear-Busy "Limpieza: se pueden liberar $(Format-Size $total)."
+}
+
+function Start-TempClean {
+    $msg = "Se van a borrar los archivos temporales de más de un día de antigüedad (los más recientes se dejan por si algún programa los está usando).`n`nSon archivos que Windows y los programas crean para trabajar y ya no necesitan: no se borra nada tuyo. Esto no se puede deshacer, pero tampoco hace falta.`n`n¿Continuar?"
+    if (-not (Ask-YesNo $msg)) { return }
+    Set-Busy 'Borrando archivos temporales...'
+    $freed = 0; $skipped = 0
+    foreach ($t in (Get-TempTargets)) {
+        foreach ($f in (Get-OldFiles $t.Ruta)) {
+            try { $len = $f.Length; Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop; $freed += $len } catch { $skipped++ }
+        }
+        if (Test-Path -LiteralPath $t.Ruta) {
+            # Carpetas que han quedado vacías.
+            Get-ChildItem -LiteralPath $t.Ruta -Recurse -Force -Directory -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending |
+                Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue | Select-Object -First 1) } |
+                ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    Add-ChangeLog 'Limpieza' "Archivos temporales borrados: $(Format-Size $freed) liberados." 'Info' @{}
+    Update-UndoGrid
+    Clear-Busy "Limpieza: $(Format-Size $freed) liberados."
+    $res = "Listo: se han liberado $(Format-Size $freed)."
+    if ($skipped -gt 0) { $res += "`n`n$skipped archivo(s) estaban en uso y se han dejado; es normal." }
+    Show-Info $res
+    Show-TempInfo
+}
+
+# --- Selección y aplicación ---
+function Update-CleanCount {
+    $na = @($script:BloatChecks.Values | Where-Object { $_.IsChecked }).Count
+    $nt = @($script:PrivTweaks | Where-Object { $script:PrivChecks[$_.Id].IsChecked }).Count
+    $n = $na + $nt
+    if ($n -eq 0) { $script:UI.TxtCleanCount.Text = 'Nada seleccionado.' }
+    else {
+        $parts = @()
+        if ($na -gt 0) { $parts += "$na app(s)" }
+        if ($nt -gt 0) { $parts += "$nt ajuste(s)" }
+        $script:UI.TxtCleanCount.Text = ($parts -join ' y ') + ' seleccionado(s).'
+    }
+    $script:UI.BtnCleanApply.IsEnabled = ($n -gt 0)
+}
+
+function Build-PrivPanel {
+    $panel = $script:UI.PanelPriv
+    $panel.Children.Clear()
+    $script:PrivChecks = @{}
+    $script:PrivStatus = @{}
+    [void]$panel.Children.Add((New-TweakCards $script:PrivTweaks $script:PrivChecks $script:PrivStatus { Invoke-Safe { Update-CleanCount } } ''))
+}
+
+function Update-CleanStatus {
+    Build-BloatPanel
+    Update-TweakCards $script:PrivTweaks $script:PrivChecks $script:PrivStatus 'Ya aplicado'
+    Update-CleanCount
+}
+
+function Get-RecommendedClean {
+    $apps = @($script:BloatFound.Values | Where-Object { $_.Def.Recomendado })
+    $tweaks = @($script:PrivTweaks | Where-Object { $_.Recomendado -and $script:PrivChecks[$_.Id].IsEnabled })
+    return [pscustomobject]@{ Apps = $apps; Tweaks = $tweaks }
+}
+
+function Select-CleanRecommended {
+    $r = Get-RecommendedClean
+    foreach ($a in $r.Apps) { $script:BloatChecks[$a.Def.Id].IsChecked = $true }
+    foreach ($t in $r.Tweaks) { $script:PrivChecks[$t.Id].IsChecked = $true }
+    Update-CleanCount
+}
+
+function Invoke-Clean([object[]]$Apps, [object[]]$Tweaks, [string]$Intro) {
+    $Apps = @($Apps | Where-Object { $_ }); $Tweaks = @($Tweaks | Where-Object { $_ })
+    if ($Apps.Count -eq 0 -and $Tweaks.Count -eq 0) { Show-Info 'No hay nada pendiente: las apps recomendadas ya están quitadas y los ajustes, aplicados.'; return }
+    $msg = $Intro
+    if ($Apps.Count -gt 0) { $msg += "`n`nApps que se quitarán:`n" + (($Apps | ForEach-Object { '  - ' + $_.Def.Nombre }) -join "`n") }
+    if ($Tweaks.Count -gt 0) { $msg += "`n`nAjustes que se aplicarán:`n" + (($Tweaks | ForEach-Object { '  - ' + $_.Nombre }) -join "`n") }
+    $msg += "`n`nTodo queda apuntado en la pestaña Deshacer. Las apps se pueden volver a instalar desde allí o desde la Microsoft Store.`n`n¿Continuar?"
+    if (-not (Ask-YesNo $msg)) { return }
+    Confirm-FirstChange
+    $ok = @(); $fail = @(); $restart = @(); $logoff = @()
+    foreach ($t in $Tweaks) {
+        Set-Busy "Aplicando: $($t.Nombre)..."
+        try {
+            & $t.Apply
+            $ok += $t.Nombre
+            if ($t.Reinicio -like '*reiniciar*') { $restart += $t.Nombre }
+            elseif ($t.Reinicio -like '*sesión*') { $logoff += $t.Nombre }
+        } catch { $fail += ($t.Nombre + ': ' + $_.Exception.Message) }
+    }
+    foreach ($a in $Apps) {
+        Set-Busy "Quitando: $($a.Def.Nombre)..."
+        try { Remove-BloatItem $a; $ok += ('App quitada: ' + $a.Def.Nombre) }
+        catch { $fail += ($a.Def.Nombre + ': ' + $_.Exception.Message) }
+    }
+    Update-UndoGrid
+    Update-CleanStatus
+    Clear-Busy ("Limpieza: $($ok.Count) cambio(s) hecho(s).")
+    $res = ''
+    if ($ok.Count -gt 0)   { $res += "Hecho:`n" + (($ok | ForEach-Object { '  - ' + $_ }) -join "`n") }
+    if ($fail.Count -gt 0) { $res += "`n`nNo se pudo:`n" + (($fail | ForEach-Object { '  - ' + $_ }) -join "`n") }
+    if ($restart.Count -gt 0) { $res += "`n`nReinicia el PC para que todo funcione: " + (($restart + $logoff) -join ', ') + '.' }
+    elseif ($logoff.Count -gt 0) { $res += "`n`nCierra sesión y vuelve a entrar (o reinicia) para que funcionen: " + ($logoff -join ', ') + '.' }
+    Show-Info $res.Trim()
+}
+
+function Start-CleanAuto {
+    $r = Get-RecommendedClean
+    Invoke-Clean $r.Apps $r.Tweaks 'Se va a hacer la limpieza recomendada: quitar las apps preinstaladas que casi nadie usa y desactivar anuncios y recopilación de datos.'
+}
+
+function Start-CleanApplySelected {
+    $apps = @($script:BloatFound.Values | Where-Object { $script:BloatChecks[$_.Def.Id].IsChecked })
+    $tweaks = @($script:PrivTweaks | Where-Object { $script:PrivChecks[$_.Id].IsChecked })
+    Invoke-Clean $apps $tweaks 'Se va a aplicar lo que has seleccionado.'
+}
+
+function Start-CleanRefresh {
+    Set-Busy 'Comprobando apps preinstaladas y ajustes de privacidad...'
+    Update-CleanStatus
+    $nApps = $script:BloatFound.Count
+    $nPend = @($script:PrivTweaks | Where-Object { $script:PrivChecks[$_.Id].IsEnabled }).Count
+    Clear-Busy "Limpieza: $nApps app(s) preinstalada(s) que se pueden quitar y $nPend ajuste(s) sin aplicar."
+}
+
 # --- Pestaña: Deshacer ------------------------------------------------------------------------
 function Update-UndoGrid {
     $t = New-Table @('Id', 'Fecha', 'Modulo', 'Descripcion', 'Estado')
@@ -2643,10 +3179,12 @@ function Invoke-UndoSelected {
     $c = Get-SelectedUndo
     if (-not $c) { return }
     if (-not (Ask-YesNo "¿Deshacer este cambio?`n`n$($c.Descripcion)")) { return }
+    $script:UndoNote = ''
     Undo-Change $c
     Update-UndoGrid
     $script:UI.TxtStatus.Text = "Cambio deshecho: $($c.Descripcion)"
     if ($c.Tipo -eq 'ServicioEliminado') { Show-Info 'Servicio restaurado. Reinicia el PC para que vuelva a funcionar.' }
+    if ($script:UndoNote) { Show-Info $script:UndoNote }
 }
 
 # --- Arranque de la ventana -------------------------------------------------------------------
@@ -2671,6 +3209,7 @@ function Start-RigWarden {
     $script:UI.TxtAutoIntro.Text = $intro.Auto
     $script:UI.TxtProcIntro.Text = $intro.Proc
     $script:UI.TxtSecIntro.Text  = $intro.Sec
+    $script:UI.TxtCleanIntro.Text = $intro.Clean
     $script:UI.TxtGameIntro.Text = $intro.Game
     $script:UI.TxtAppsIntro.Text = $intro.Apps
     $script:UI.TxtUndoIntro.Text = $intro.Undo
@@ -2705,6 +3244,16 @@ function Start-RigWarden {
     $script:UI.GridSec.Add_SelectionChanged({ Invoke-Safe { Show-SecDetail } })
     $script:UI.BtnSecFix.Add_Click({ Invoke-Safe { Invoke-SecFix } })
     $script:UI.BtnSecDefender.Add_Click({ Invoke-Safe { Start-Process 'windowsdefender:' } })
+
+    # Limpieza
+    Build-PrivPanel
+    $script:UI.BtnCleanAuto.Add_Click({ Invoke-Safe { Start-CleanAuto } })
+    $script:UI.BtnCleanApply.Add_Click({ Invoke-Safe { Start-CleanApplySelected } })
+    $script:UI.BtnCleanRec.Add_Click({ Invoke-Safe { Select-CleanRecommended } })
+    $script:UI.BtnCleanRefresh.Add_Click({ Invoke-Safe { Start-CleanRefresh } })
+    $script:UI.BtnTempScan.Add_Click({ Invoke-Safe { Show-TempInfo } })
+    $script:UI.BtnTempClean.Add_Click({ Invoke-Safe { Start-TempClean } })
+    Invoke-Safe { Update-CleanStatus }
 
     # Gaming
     Build-GamePanel

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.4.0 · 18/12/2026
+
+Nueva pestaña **Limpieza** (debloat):
+
+- **Apps preinstaladas:** muestra solo las que tienes de una lista de 29 (Noticias, Consejos, Solitario, Clipchamp, Candy Crush, Películas y TV, Cortana, Paint 3D, Teams, Copilot, TikTok...), cada una con su explicación y marcada como "recomendado quitarla" o "quítala solo si no la usas". Se quitan para tu usuario y se pueden reinstalar desde Deshacer (o, si no se puede automáticamente, se abre su página en la Microsoft Store). Nunca se tocan la Store, Xbox, Calculadora, Fotos, Seguridad de Windows, Edge ni las bibliotecas del sistema.
+- **Privacidad y anuncios:** 12 ajustes reversibles: sugerencias y anuncios de Windows, instalación automática de apps patrocinadas, anuncios de la pantalla de bloqueo, identificador de publicidad, experiencias personalizadas, datos de diagnóstico al mínimo, historial de actividad, resultados de Bing en el menú Inicio, Widgets / Noticias e intereses, aviso "Terminemos de configurar tu dispositivo", Recall y el Copilot integrado.
+- **Liberar espacio:** calcula y borra archivos temporales de más de un día (temporales del usuario, de Windows y descargas de Windows Update ya usadas).
+- Botón **"Limpieza recomendada"** para hacerlo todo de una vez, con confirmación y la lista de lo que se va a hacer.
+- A propósito no se incluye: desactivar Windows Update o Defender, borrar Edge o la Store, ni apagar servicios en bloque.
+
 ## 0.3.6 · 18/12/2026
 
 - **Programas > Comprobar qué tengo instalado:** ahora también detecta los programas que winget no reconoce, como los que se instalan solo para tu usuario (Discord, Opera GX...) y las apps de la Microsoft Store (Xbox, WhatsApp, Spotify). Para ello mira además la lista de programas instalados de Windows y los paquetes de la Store.
