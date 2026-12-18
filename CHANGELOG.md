@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.3.2 · 18/12/2026
+
+- Textos de ayuda generales: se han quitado las referencias a un equipo concreto en las explicaciones de exclusiones del antivirus, tareas programadas e Integridad de memoria.
+
 ## 0.3.1 · 18/12/2026
 
 - Corregido un falso positivo: los scripts de Windows en `System32` y `SysWOW64` firmados por Microsoft (por ejemplo, la tarea `\Microsoft\Windows\Hotpatch\Monitoring`) ya no se marcan como sospechosos. Si no tienen firma de Microsoft, salen como "Revisar". Los scripts en otras carpetas de `C:\Windows`, `AppData`, `Temp` o `ProgramData` siguen marcándose como sospechosos.

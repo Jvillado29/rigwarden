@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.1'
+$AppVersion = '0.3.2'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -711,7 +711,7 @@ function Get-SecurityChecks {
         foreach ($v in @($pref.ExclusionProcess))   { if ($v -and $v -notlike 'N/A*') { $items += [pscustomobject]@{ Clase = 'Process';   Valor = $v; Texto = "Programa: $v" } } }
         foreach ($v in @($pref.ExclusionExtension)) { if ($v -and $v -notlike 'N/A*') { $items += [pscustomobject]@{ Clase = 'Extension'; Valor = $v; Texto = "Tipo de archivo: $v" } } }
     }
-    $exp = 'Una exclusión es algo que el antivirus tiene prohibido revisar. Se usan a veces para que un juego cargue más rápido, pero el malware las añade para que el antivirus no lo vea. En este PC, el minero excluyó toda la carpeta C:\Windows.'
+    $exp = 'Una exclusión es algo que el antivirus tiene prohibido revisar. Se usan a veces para que un juego cargue más rápido, pero el malware las añade para que el antivirus no lo vea. Un caso típico: algunos mineros de criptomonedas excluyen la carpeta C:\Windows entera para esconderse dentro.'
     if ($items.Count -eq 0) {
         $list += New-Check 'excl' 'Exclusiones del antivirus' 'Correcto' 'No hay ninguna exclusión.' $exp
     } else {
@@ -1140,7 +1140,7 @@ $script:Xaml = @'
 $script:TypeHelp = @{
     'Registro (Run)'   = 'Es una entrada del registro de Windows que abre un programa automáticamente al iniciar sesión. Es el sitio más habitual tanto para programas normales (Steam, Discord, el software del ratón...) como para malware.'
     'Carpeta Inicio'   = 'Es un archivo o acceso directo dentro de la carpeta Inicio de Windows. Todo lo que hay en esa carpeta se abre al iniciar sesión.'
-    'Tarea programada' = 'Es una tarea del Programador de tareas: algo que Windows ejecuta solo al arrancar, al iniciar sesión o cada cierto tiempo. Los programas la usan para buscar actualizaciones; el malware, para volver a arrancar aunque cierres sus procesos. El minero de este PC usaba dos tareas (SysCheck2 y SysCheckX).'
+    'Tarea programada' = 'Es una tarea del Programador de tareas: algo que Windows ejecuta solo al arrancar, al iniciar sesión o cada cierto tiempo. Los programas la usan para buscar actualizaciones; el malware, para volver a arrancar aunque cierres sus procesos, a menudo con nombres que imitan a Windows (por ejemplo, "SysCheck" o "SystemUpdate").'
     'Servicio'         = 'Es un servicio: un programa que funciona en segundo plano, sin ventana, normalmente con los máximos permisos. Muchos programas legítimos instalan uno (antitrampas de juegos, software de la placa base, actualizadores...).'
     'Driver'           = 'Es un controlador (driver): software de muy bajo nivel que permite a Windows comunicarse con el hardware. Desactivar el equivocado puede dejarte sin sonido, red o teclado, o incluso impedir que Windows arranque.'
     'WMI'              = 'Es una suscripción WMI: un mecanismo avanzado de Windows que ejecuta algo cuando ocurre un evento. En un PC doméstico casi nunca es legítimo.'
@@ -2109,7 +2109,7 @@ $script:GameTweaks = @(
     },
     [pscustomobject]@{
         Id = 'hvci'; Nombre = 'Desactivar la Integridad de memoria'; Impacto = 'Media (5-10 % en algunos juegos)'; Reinicio = 'requiere reiniciar'; Recomendado = $false
-        Aviso = 'Reduce la seguridad: desactiva una protección contra el malware que ataca el núcleo de Windows. Después de la infección que tuvo este PC, no lo recomendamos.'
+        Aviso = 'Reduce la seguridad: desactiva una protección contra el malware que ataca el núcleo de Windows. No lo recomendamos, y menos aún si el PC ha tenido alguna infección.'
         Desc = 'La Integridad de memoria (aislamiento del núcleo) protege Windows, pero en algunos juegos cuesta rendimiento. Solo para quien quiera exprimir hasta el último FPS sabiendo lo que pierde.'
         Available = { $true }
         Test  = { (Get-RegValueOr $script:HvciKey 'Enabled' 0) -ne 1 }
