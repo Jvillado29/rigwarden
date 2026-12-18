@@ -7,14 +7,14 @@
     Uso (PowerShell):
         irm https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1 | iex
 
-    Versión 0.2: Inicio automático · Procesos · Seguridad · Programas · Deshacer
+    Versión 0.3: Inicio automático · Procesos · Seguridad · Gaming · Programas · Deshacer
 #>
 
 # ----------------------------------------------------------------------------------------------
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.2.0'
+$AppVersion = '0.3.0'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -177,7 +177,7 @@ function Remove-RegValueLogged([string]$Modulo, [string]$Descripcion, [string]$K
     Add-ChangeLog $Modulo $Descripcion 'RegValor' @{ Key = $KeyPath; Name = $Name; Backup = $bk }
 }
 
-$script:ReversibleTypes = @('RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
+$script:ReversibleTypes = @('PlanEnergia','RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
 
 function Undo-Change($Change) {
     $d = $Change.Datos
@@ -201,6 +201,10 @@ function Undo-Change($Change) {
             }
         }
         'Firewall'          { Set-NetFirewallProfile -Name $d.Perfil -Enabled False -ErrorAction Stop }
+        'PlanEnergia'       {
+            if (-not $d.Anterior) { throw 'No se guardó cuál era el plan de energía anterior.' }
+            & powercfg.exe /setactive $d.Anterior | Out-Null
+        }
         default             { throw 'Este cambio no se puede deshacer automáticamente.' }
     }
     $log = @(Read-JsonList $script:LogFile)
@@ -1038,6 +1042,32 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
+      <TabItem Header="  Gaming  ">
+        <Grid Margin="12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <TextBlock x:Name="TxtGameIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <WrapPanel Grid.Row="1">
+            <Button x:Name="BtnGameAuto" Style="{StaticResource Primary}" Content="Optimizar automáticamente" ToolTip="Activa de una vez todos los ajustes recomendados que todavía no tienes."/>
+            <Button x:Name="BtnGameApply" Content="Aplicar seleccionados"/>
+            <Button x:Name="BtnGameRec" Content="Marcar los recomendados"/>
+            <Button x:Name="BtnGameRefresh" Content="Comprobar estado"/>
+            <TextBlock x:Name="TxtGameCount" Margin="8,6,0,8" FontWeight="SemiBold"/>
+          </WrapPanel>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,8,0">
+              <TextBlock Text="Estado del equipo" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,4,0,6"/>
+              <Border Style="{StaticResource Detail}" Margin="0,0,10,10">
+                <TextBlock x:Name="TxtGameChecks" TextWrapping="Wrap"/>
+              </Border>
+              <TextBlock Text="Ajustes de Windows para jugar" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,10,0,6"/>
+              <StackPanel x:Name="PanelGame"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
       <TabItem Header="  Programas  ">
         <Grid Margin="12">
           <Grid.RowDefinitions>
@@ -1130,6 +1160,7 @@ function Get-IntroTexts {
         Auto  = 'Aquí aparece todo lo que se pone en marcha solo al encender el PC o iniciar sesión: programas, tareas programadas, servicios y drivers que no son de Windows. Pulsa "Analizar", haz clic en una fila y lee la explicación de abajo antes de decidir. Colores: rojo = sospechoso, amarillo = conviene revisarlo, gris = restos de programas desinstalados, blanco = normal.'
         Proc  = 'Muestra los programas que se están ejecutando ahora, cuánta CPU consumen y si tienen firma digital. Algunos mineros se esconden cuando abres el Administrador de tareas; esta herramienta no se llama así, por lo que no la detectan. Ten el PC unos minutos sin tocar antes de analizar para pillarlos.'
         Sec   = 'Revisa los puntos que suele atacar el malware: el antivirus y sus exclusiones, bloqueos del sistema, el firewall, el archivo hosts... Haz clic en una comprobación para ver qué significa y, si hay un problema, pulsa el botón de la derecha para solucionarlo.'
+        Game  = 'Ajustes de Windows que mejoran la experiencia de juego. Pulsa "Optimizar automáticamente" para activar de una vez todos los recomendados, o marca solo los que quieras. Cada tarjeta explica qué hace y cuánto mejora, y todo se puede deshacer desde la pestaña Deshacer. Arriba verás si la RAM, el driver de la gráfica o la pantalla están rindiendo al máximo: eso no se cambia desde Windows, pero te explicamos cómo hacerlo.'
         Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar qué tengo instalado" para ver cuáles tienes ya.'
         Undo  = 'Cada cambio que haces con esta herramienta queda apuntado aquí junto con una copia de seguridad, para poder deshacerlo. Además, puedes crear un punto de restauración de Windows: una "foto" del sistema a la que volver si algo sale mal.'
     }
@@ -1159,6 +1190,14 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Reactivar: deshace una desactivación.
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
+
+== Gaming ==
+
+La pestaña Gaming activa los ajustes de Windows que mejoran de verdad la experiencia de juego: modo de juego, programación de GPU por hardware, frecuencia variable, optimizaciones para juegos en ventana, plan de energía de alto rendimiento, quitar la grabación en segundo plano, la aceleración del ratón y el aviso de Teclas especiales. Todos se pueden deshacer.
+
+Hay cosas que RigWarden no hace a propósito, aunque circulen por internet como "trucos": desactivar el antivirus o las actualizaciones, cambiar ajustes ocultos del arranque (bcdedit), tocar la red o el registro sin una mejora demostrada. Casi nunca dan más FPS y pueden dejar el PC inestable o inseguro.
+
+Las mayores mejoras están fuera de Windows: activar EXPO/XMP para la RAM y Resizable BAR en la BIOS, tener el driver de la gráfica al día y usar la frecuencia máxima del monitor. El apartado "Estado del equipo" te avisa si falta alguna.
 
 == Programas ==
 
@@ -1913,6 +1952,400 @@ function Start-AppsUpgrade {
     $script:UI.TxtStatus.Text = 'Actualización en marcha en otra ventana.'
 }
 
+# ----------------------------------------------------------------------------------------------
+#  Módulo: Gaming (ajustes de Windows para jugar)
+# ----------------------------------------------------------------------------------------------
+$script:WinBuild      = 0
+try { $script:WinBuild = [int](Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name CurrentBuild -ErrorAction Stop).CurrentBuild } catch { }
+$script:GuidRegex     = '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
+$script:HighPerfGuid  = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+$script:UltimateGuid  = 'e9a42b02-d5df-448d-aa00-03f14749eb61'
+$script:DxKey         = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+$script:HvciKey       = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+$script:PowerPlanFile = Join-Path $script:DataDir 'plan-energia.txt'
+$script:IsLaptop      = $false
+$script:GameChecks    = @{}
+$script:GameStatus    = @{}
+
+function Get-RegValueOr([string]$Key, [string]$Name, $Default) {
+    try { return (Get-ItemProperty -LiteralPath $Key -Name $Name -ErrorAction Stop).$Name } catch { return $Default }
+}
+
+function Get-DxSettings {
+    $raw = "$(Get-RegValueOr $script:DxKey 'DirectXUserGlobalSettings' '')"
+    $d = [ordered]@{}
+    foreach ($part in $raw.Split(';')) {
+        if ($part -match '^\s*([^=]+)=(.*)$') { $d[$Matches[1].Trim()] = $Matches[2].Trim() }
+    }
+    return $d
+}
+
+function ConvertTo-DxString($Settings) {
+    $parts = @()
+    foreach ($k in $Settings.Keys) { $parts += ($k + '=' + $Settings[$k]) }
+    return (($parts -join ';') + ';')
+}
+
+function Set-DxSetting([string]$Name, [string]$Value, [string]$Descripcion) {
+    $d = Get-DxSettings
+    $d[$Name] = $Value
+    Set-RegValueLogged 'Gaming' $Descripcion $script:DxKey 'DirectXUserGlobalSettings' (ConvertTo-DxString $d) 'String'
+}
+
+function Get-ActivePowerScheme {
+    $o = (& powercfg.exe /getactivescheme) -join ' '
+    if ($o -match $script:GuidRegex) { return $Matches[0].ToLowerInvariant() }
+    return $null
+}
+
+function Get-OwnPowerPlan {
+    if (Test-FileQuiet $script:PowerPlanFile) { return ([IO.File]::ReadAllText($script:PowerPlanFile)).Trim().ToLowerInvariant() }
+    return ''
+}
+
+function Test-HighPerformancePlan {
+    $a = Get-ActivePowerScheme
+    if (-not $a) { return $false }
+    $own = Get-OwnPowerPlan
+    return ($a -eq $script:HighPerfGuid -or $a -eq $script:UltimateGuid -or ($own -and $a -eq $own))
+}
+
+function Set-HighPerformancePlan {
+    $prev = Get-ActivePowerScheme
+    $list = ((& powercfg.exe /list) -join "`n").ToLowerInvariant()
+    $target = $null
+    $own = Get-OwnPowerPlan
+    if ($list.Contains($script:HighPerfGuid)) { $target = $script:HighPerfGuid }
+    elseif ($own -and $list.Contains($own)) { $target = $own }
+    else {
+        # Algunos equipos esconden el plan de Alto rendimiento: se crea una copia.
+        $out = (& powercfg.exe /duplicatescheme $script:HighPerfGuid) -join ' '
+        if ($out -match $script:GuidRegex) {
+            $target = $Matches[0].ToLowerInvariant()
+            [IO.File]::WriteAllText($script:PowerPlanFile, $target)
+        }
+    }
+    if (-not $target) { throw 'Windows no permite usar el plan de Alto rendimiento en este equipo (es habitual en portátiles con Modern Standby).' }
+    & powercfg.exe /setactive $target | Out-Null
+    Add-ChangeLog 'Gaming' 'Plan de energía cambiado a Alto rendimiento' 'PlanEnergia' @{ Anterior = $prev }
+}
+
+$script:GameTweaks = @(
+    [pscustomobject]@{
+        Id = 'gamemode'; Nombre = 'Modo de juego de Windows'; Impacto = 'Media'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Windows da prioridad al juego que tienes abierto y evita que las actualizaciones se instalen o reinicien el PC mientras juegas.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1) -eq 1 -and (Get-RegValueOr 'HKCU:\Software\Microsoft\GameBar' 'AllowAutoGameMode' 1) -eq 1 }
+        Apply = {
+            Set-RegValueLogged 'Gaming' 'Modo de juego activado' 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1 'DWord'
+            Set-RegValueLogged 'Gaming' 'Modo de juego permitido' 'HKCU:\Software\Microsoft\GameBar' 'AllowAutoGameMode' 1 'DWord'
+        }
+    },
+    [pscustomobject]@{
+        Id = 'hags'; Nombre = 'Programación de GPU acelerada por hardware'; Impacto = 'Media'; Reinicio = 'requiere reiniciar'; Recomendado = $true; Aviso = ''
+        Desc = 'La tarjeta gráfica gestiona su propia memoria, lo que reduce algo el retraso. Imprescindible para la Generación de fotogramas (DLSS 3) de las NVIDIA RTX 40 y 50.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 1) -eq 2 }
+        Apply = { Set-RegValueLogged 'Gaming' 'Programación de GPU acelerada por hardware activada' 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 'DWord' }
+    },
+    [pscustomobject]@{
+        Id = 'vrr'; Nombre = 'Frecuencia variable en todos los juegos'; Impacto = 'Media (con monitor G-Sync o FreeSync)'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Si tu monitor tiene G-Sync o FreeSync, lo aplica también a los juegos antiguos que no lo traen: imagen más fluida y sin cortes. Sin un monitor compatible, no hace nada.'
+        Available = { $true }
+        Test  = { (Get-DxSettings)['VRROptimizeEnable'] -eq '1' }
+        Apply = { Set-DxSetting 'VRROptimizeEnable' '1' 'Frecuencia variable activada en todos los juegos' }
+    },
+    [pscustomobject]@{
+        Id = 'windowed'; Nombre = 'Optimizaciones para juegos en ventana'; Impacto = 'Media'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'Los juegos en modo ventana o "ventana sin bordes" funcionan como si estuvieran a pantalla completa: menos retraso y compatibles con frecuencia variable. Solo existe en Windows 11.'
+        Available = { $script:WinBuild -ge 22621 }
+        Test  = { (Get-DxSettings)['SwapEffectUpgradeEnable'] -eq '1' }
+        Apply = { Set-DxSetting 'SwapEffectUpgradeEnable' '1' 'Optimizaciones para juegos en ventana activadas' }
+    },
+    [pscustomobject]@{
+        Id = 'gamedvr'; Nombre = 'Quitar la grabación en segundo plano'; Impacto = 'Media'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'La Xbox Game Bar puede grabar sin parar los últimos segundos de partida, y eso consume rendimiento. Si usas Win + Alt + R para grabar clips con la Game Bar, no lo marques.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 1) -eq 0 }
+        Apply = {
+            Set-RegValueLogged 'Gaming' 'Grabación en segundo plano de la Game Bar desactivada' 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 0 'DWord'
+            Set-RegValueLogged 'Gaming' 'Capturas de la Game Bar desactivadas' 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0 'DWord'
+        }
+    },
+    [pscustomobject]@{
+        Id = 'power'; Nombre = 'Plan de energía de Alto rendimiento'; Impacto = 'Baja'; Reinicio = ''; Recomendado = $true; Aviso = ''
+        Desc = 'El procesador se mantiene listo a máxima velocidad en lugar de ahorrar energía. En un PC de sobremesa apenas cambia el consumo; la mejora es pequeña, sobre todo en los mínimos de FPS.'
+        Available = { $true }
+        Test  = { Test-HighPerformancePlan }
+        Apply = { Set-HighPerformancePlan }
+    },
+    [pscustomobject]@{
+        Id = 'mouse'; Nombre = 'Quitar la aceleración del ratón'; Impacto = 'Alta en shooters'; Reinicio = 'requiere cerrar sesión'; Recomendado = $true; Aviso = ''
+        Desc = 'Desactiva la "precisión del puntero mejorada". Así el ratón recorre siempre la misma distancia por cada movimiento de la mano, que es lo que necesitas para apuntar con precisión.'
+        Available = { $true }
+        Test  = { "$(Get-RegValueOr 'HKCU:\Control Panel\Mouse' 'MouseSpeed' '1')" -eq '0' }
+        Apply = {
+            Set-RegValueLogged 'Gaming' 'Aceleración del ratón desactivada (velocidad)' 'HKCU:\Control Panel\Mouse' 'MouseSpeed' '0' 'String'
+            Set-RegValueLogged 'Gaming' 'Aceleración del ratón desactivada (umbral 1)' 'HKCU:\Control Panel\Mouse' 'MouseThreshold1' '0' 'String'
+            Set-RegValueLogged 'Gaming' 'Aceleración del ratón desactivada (umbral 2)' 'HKCU:\Control Panel\Mouse' 'MouseThreshold2' '0' 'String'
+        }
+    },
+    [pscustomobject]@{
+        Id = 'sticky'; Nombre = 'Quitar el aviso de Teclas especiales'; Impacto = 'Comodidad'; Reinicio = 'requiere cerrar sesión'; Recomendado = $true; Aviso = ''
+        Desc = 'Evita que, al pulsar Mayús cinco veces o mantenerla pulsada, salga la ventana de Teclas especiales y te saque del juego.'
+        Available = { $true }
+        Test  = { "$(Get-RegValueOr 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags' '510')" -eq '506' }
+        Apply = {
+            Set-RegValueLogged 'Gaming' 'Atajo de Teclas especiales desactivado' 'HKCU:\Control Panel\Accessibility\StickyKeys' 'Flags' '506' 'String'
+            Set-RegValueLogged 'Gaming' 'Atajo de Teclas de alternancia desactivado' 'HKCU:\Control Panel\Accessibility\ToggleKeys' 'Flags' '58' 'String'
+            Set-RegValueLogged 'Gaming' 'Atajo de Teclas filtro desactivado' 'HKCU:\Control Panel\Accessibility\Keyboard Response' 'Flags' '122' 'String'
+        }
+    },
+    [pscustomobject]@{
+        Id = 'hvci'; Nombre = 'Desactivar la Integridad de memoria'; Impacto = 'Media (5-10 % en algunos juegos)'; Reinicio = 'requiere reiniciar'; Recomendado = $false
+        Aviso = 'Reduce la seguridad: desactiva una protección contra el malware que ataca el núcleo de Windows. Después de la infección que tuvo este PC, no lo recomendamos.'
+        Desc = 'La Integridad de memoria (aislamiento del núcleo) protege Windows, pero en algunos juegos cuesta rendimiento. Solo para quien quiera exprimir hasta el último FPS sabiendo lo que pierde.'
+        Available = { $true }
+        Test  = { (Get-RegValueOr $script:HvciKey 'Enabled' 0) -ne 1 }
+        Apply = { Set-RegValueLogged 'Gaming' 'Integridad de memoria desactivada' $script:HvciKey 'Enabled' 0 'DWord' }
+    }
+)
+
+function Get-GamingChecks {
+    $r = @()
+    try {
+        $mem = @(Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction Stop)
+        if ($mem.Count -gt 0) {
+            $speed = ($mem | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum
+            $gb = [math]::Round((($mem | Measure-Object -Property Capacity -Sum).Sum) / 1GB)
+            $ddr5 = @($mem | Where-Object { $_.SMBIOSMemoryType -eq 34 }).Count -gt 0
+            $model = (@($mem | ForEach-Object { "$($_.PartNumber)".Trim() } | Where-Object { $_ } | Select-Object -Unique) -join ', ')
+            $t = "Memoria RAM: $gb GB a $speed MHz"
+            if ($model) { $t += " (modelo $model)" }
+            $low = ($ddr5 -and $speed -le 4800) -or ((-not $ddr5) -and $speed -le 2666)
+            if ($low) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'Parece la velocidad básica. Si tu memoria es más rápida (mira el modelo o la caja: 3200, 3600, 6000 MHz...), activa el perfil EXPO, XMP o DOCP en la BIOS. Es una de las mayores mejoras posibles, sobre todo con procesadores Ryzen.' } }
+            else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Funciona a una velocidad alta: el perfil EXPO/XMP parece activado.' } }
+        }
+    } catch { }
+    try {
+        $gpus = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta|Mirror|DisplayLink|Indirect' })
+        foreach ($g in $gpus) {
+            $days = $null
+            if ($g.DriverDate) { $days = [int]((Get-Date) - [datetime]$g.DriverDate).TotalDays }
+            $t = "Gráfica: $($g.Name) · driver $($g.DriverVersion)"
+            if ($null -ne $days) { $t += " (de hace $days días)" }
+            if ($null -ne $days -and $days -gt 120) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'El driver tiene más de 4 meses. Actualízalo desde la NVIDIA App, AMD Software: Adrenalin o Intel Graphics: los drivers nuevos traen mejoras para los juegos recientes.' } }
+            else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'El driver es reciente.' } }
+            if ($g.CurrentRefreshRate) {
+                $hz = [int]$g.CurrentRefreshRate
+                $t2 = "Pantalla: $($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution) a $hz Hz"
+                if ($hz -le 60) { $r += [pscustomobject]@{ Ok = $false; Texto = $t2; Consejo = 'Si tu monitor es de 120, 144 Hz o más, Windows no lo está aprovechando. Ve a Configuración > Sistema > Pantalla > Pantalla avanzada y elige la frecuencia más alta. Usa un cable DisplayPort o HDMI 2.0 o superior.' } }
+                else { $r += [pscustomobject]@{ Ok = $true; Texto = $t2; Consejo = 'Frecuencia de pantalla alta.' } }
+            }
+        }
+    } catch { }
+    try {
+        $c = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='" + $env:SystemDrive + "'") -ErrorAction Stop
+        if ($c -and $c.Size) {
+            $pct = [math]::Round($c.FreeSpace / $c.Size * 100)
+            $free = [math]::Round($c.FreeSpace / 1GB)
+            $t = "Disco del sistema ($($env:SystemDrive)): $free GB libres ($pct %)"
+            if ($pct -lt 15) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'Queda poco espacio: Windows y los juegos funcionan peor con menos de un 15 % libre. Mueve juegos a otro disco o borra lo que no uses.' } }
+            else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Espacio suficiente.' } }
+        }
+    } catch { }
+    return $r
+}
+
+function Show-GamingChecks {
+    $tb = $script:UI.TxtGameChecks
+    $tb.Inlines.Clear()
+    $checks = @(Get-GamingChecks)
+    if ($checks.Count -eq 0) { $tb.Inlines.Add((New-Object System.Windows.Documents.Run 'No se ha podido leer la información del equipo.')); return }
+    $first = $true
+    foreach ($c in $checks) {
+        if (-not $first) { $tb.Inlines.Add((New-Object System.Windows.Documents.LineBreak)); $tb.Inlines.Add((New-Object System.Windows.Documents.LineBreak)) }
+        $first = $false
+        $tag = New-Object System.Windows.Documents.Run
+        $tag.FontWeight = [System.Windows.FontWeights]::SemiBold
+        if ($c.Ok) { $tag.Text = 'Correcto · '; $tag.Foreground = New-Brush '#2E7D32' } else { $tag.Text = 'Mejorable · '; $tag.Foreground = New-Brush '#B26A00' }
+        $tb.Inlines.Add($tag)
+        $txt = New-Object System.Windows.Documents.Run ($c.Texto)
+        $txt.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $tb.Inlines.Add($txt)
+        $tb.Inlines.Add((New-Object System.Windows.Documents.LineBreak))
+        $adv = New-Object System.Windows.Documents.Run ($c.Consejo)
+        $adv.Foreground = New-Brush '#444444'
+        $tb.Inlines.Add($adv)
+    }
+}
+
+function Build-GamePanel {
+    try { $script:IsLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop) } catch { $script:IsLaptop = $false }
+    $panel = $script:UI.PanelGame
+    $panel.Children.Clear()
+    $script:GameChecks = @{}
+    $script:GameStatus = @{}
+    foreach ($t in $script:GameTweaks) {
+        if ($t.Id -eq 'power' -and $script:IsLaptop) { $t.Recomendado = $false; $t.Aviso = 'Este equipo es un portátil: con este plan gastará bastante más batería.' }
+    }
+    $wrap = New-Object System.Windows.Controls.WrapPanel
+    foreach ($t in $script:GameTweaks) {
+        $card = New-Object System.Windows.Controls.Border
+        $card.Background = New-Brush '#FFFFFF'
+        $card.BorderBrush = New-Brush '#C9D3DD'
+        $card.BorderThickness = [System.Windows.Thickness]::new(1)
+        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
+        $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
+        $card.Width = 340
+        $sp = New-Object System.Windows.Controls.StackPanel
+
+        $cb = New-Object System.Windows.Controls.CheckBox
+        $cb.Content = $t.Nombre
+        $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $cb.Tag = $t.Id
+        $cb.Add_Click({ Invoke-Safe { Update-GameCount } })
+        [void]$sp.Children.Add($cb)
+
+        $d = New-Object System.Windows.Controls.TextBlock
+        $d.Text = $t.Desc
+        $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $d.FontSize = 12
+        $d.Foreground = New-Brush '#444444'
+        $d.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
+        [void]$sp.Children.Add($d)
+
+        $meta = 'Mejora: ' + $t.Impacto
+        if ($t.Reinicio) { $meta += ' · ' + $t.Reinicio }
+        if ($t.Recomendado) { $meta += ' · Recomendado' }
+        $m = New-Object System.Windows.Controls.TextBlock
+        $m.Text = $meta
+        $m.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $m.FontSize = 11
+        $m.Foreground = New-Brush '#1F4E79'
+        $m.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+        [void]$sp.Children.Add($m)
+
+        if ($t.Aviso) {
+            $w = New-Object System.Windows.Controls.TextBlock
+            $w.Text = 'Atención: ' + $t.Aviso
+            $w.TextWrapping = [System.Windows.TextWrapping]::Wrap
+            $w.FontSize = 12
+            $w.Foreground = New-Brush '#A4262C'
+            $w.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+            [void]$sp.Children.Add($w)
+        }
+
+        $st = New-Object System.Windows.Controls.TextBlock
+        $st.FontSize = 12
+        $st.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $st.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+        [void]$sp.Children.Add($st)
+
+        $card.Child = $sp
+        [void]$wrap.Children.Add($card)
+        $script:GameChecks[$t.Id] = $cb
+        $script:GameStatus[$t.Id] = $st
+    }
+    [void]$panel.Children.Add($wrap)
+}
+
+function Get-TweakState($Tweak) {
+    $avail = $false; $active = $false
+    try { $avail = [bool](& $Tweak.Available) } catch { $avail = $false }
+    if ($avail) { try { $active = [bool](& $Tweak.Test) } catch { $active = $false } }
+    return [pscustomobject]@{ Disponible = $avail; Activo = $active }
+}
+
+function Update-GameStatus {
+    foreach ($t in $script:GameTweaks) {
+        $s = Get-TweakState $t
+        $cb = $script:GameChecks[$t.Id]
+        $st = $script:GameStatus[$t.Id]
+        if (-not $s.Disponible) {
+            $st.Text = 'No disponible en tu versión de Windows'
+            $st.Foreground = New-Brush '#888888'
+            $cb.IsChecked = $false; $cb.IsEnabled = $false
+        } elseif ($s.Activo) {
+            $st.Text = 'Ya aplicado'
+            $st.Foreground = New-Brush '#2E7D32'
+            $cb.IsChecked = $false; $cb.IsEnabled = $false
+        } else {
+            $st.Text = 'Sin aplicar'
+            $st.Foreground = New-Brush '#B26A00'
+            $cb.IsEnabled = $true
+        }
+    }
+    Update-GameCount
+}
+
+function Update-GameCount {
+    $n = @($script:GameTweaks | Where-Object { $script:GameChecks[$_.Id].IsChecked }).Count
+    if ($n -eq 0) { $script:UI.TxtGameCount.Text = 'Ningún ajuste seleccionado.' }
+    elseif ($n -eq 1) { $script:UI.TxtGameCount.Text = '1 ajuste seleccionado.' }
+    else { $script:UI.TxtGameCount.Text = "$n ajustes seleccionados." }
+    $script:UI.BtnGameApply.IsEnabled = ($n -gt 0)
+}
+
+function Get-PendingRecommendedTweaks {
+    return @($script:GameTweaks | Where-Object { $_.Recomendado -and $script:GameChecks[$_.Id].IsEnabled })
+}
+
+function Select-RecommendedTweaks {
+    foreach ($t in (Get-PendingRecommendedTweaks)) { $script:GameChecks[$t.Id].IsChecked = $true }
+    Update-GameCount
+}
+
+function Start-GameRefresh {
+    Set-Busy 'Comprobando el equipo y los ajustes de juego...'
+    Update-GameStatus
+    Show-GamingChecks
+    $act = @($script:GameTweaks | Where-Object { -not $script:GameChecks[$_.Id].IsEnabled -and $script:GameStatus[$_.Id].Text -eq 'Ya aplicado' }).Count
+    Clear-Busy "Gaming: $act de $($script:GameTweaks.Count) ajustes ya aplicados."
+}
+
+function Invoke-GameTweaks([object[]]$Tweaks, [string]$Intro) {
+    $Tweaks = @($Tweaks | Where-Object { $_ })
+    if ($Tweaks.Count -eq 0) { Show-Info 'No hay nada que aplicar: los ajustes recomendados ya están aplicados.'; return }
+    $names = ($Tweaks | ForEach-Object { '  - ' + $_.Nombre }) -join "`n"
+    $msg = "$Intro`n`n$names`n`nCada cambio queda apuntado en la pestaña Deshacer para poder revertirlo cuando quieras."
+    $warn = @($Tweaks | Where-Object { $_.Aviso })
+    foreach ($w in $warn) { $msg += "`n`nAtención ($($w.Nombre)): $($w.Aviso)" }
+    $msg += "`n`n¿Continuar?"
+    $icon = 'Question'; if ($warn.Count -gt 0) { $icon = 'Warning' }
+    if (-not (Ask-YesNo $msg $icon)) { return }
+    Confirm-FirstChange
+    Set-Busy 'Aplicando ajustes de juego...'
+    $ok = @(); $fail = @(); $restart = @(); $logoff = @()
+    foreach ($t in $Tweaks) {
+        try {
+            & $t.Apply
+            $ok += $t.Nombre
+            if ($t.Reinicio -like '*reiniciar*') { $restart += $t.Nombre }
+            elseif ($t.Reinicio -like '*sesión*') { $logoff += $t.Nombre }
+        } catch { $fail += ($t.Nombre + ': ' + $_.Exception.Message) }
+    }
+    Update-UndoGrid
+    Update-GameStatus
+    Clear-Busy ("Gaming: $($ok.Count) ajuste(s) aplicado(s).")
+    $res = ''
+    if ($ok.Count -gt 0)   { $res += "Aplicado:`n" + (($ok | ForEach-Object { '  - ' + $_ }) -join "`n") }
+    if ($fail.Count -gt 0) { $res += "`n`nNo se pudo aplicar:`n" + (($fail | ForEach-Object { '  - ' + $_ }) -join "`n") }
+    if ($restart.Count -gt 0) { $res += "`n`nReinicia el PC para que funcionen: " + ($restart -join ', ') + '.' }
+    elseif ($logoff.Count -gt 0) { $res += "`n`nCierra sesión y vuelve a entrar (o reinicia) para que funcionen: " + ($logoff -join ', ') + '.' }
+    Show-Info $res.Trim()
+}
+
+function Start-GameAuto {
+    Invoke-GameTweaks (Get-PendingRecommendedTweaks) 'Se van a activar todos los ajustes recomendados para jugar que todavía no tienes:'
+}
+
+function Start-GameApplySelected {
+    $sel = @($script:GameTweaks | Where-Object { $script:GameChecks[$_.Id].IsChecked })
+    Invoke-GameTweaks $sel 'Se van a aplicar estos ajustes:'
+}
+
 # --- Pestaña: Deshacer ------------------------------------------------------------------------
 function Update-UndoGrid {
     $t = New-Table @('Id', 'Fecha', 'Modulo', 'Descripcion', 'Estado')
@@ -1993,6 +2426,7 @@ function Start-RigWarden {
     $script:UI.TxtAutoIntro.Text = $intro.Auto
     $script:UI.TxtProcIntro.Text = $intro.Proc
     $script:UI.TxtSecIntro.Text  = $intro.Sec
+    $script:UI.TxtGameIntro.Text = $intro.Game
     $script:UI.TxtAppsIntro.Text = $intro.Apps
     $script:UI.TxtUndoIntro.Text = $intro.Undo
     $script:UI.TxtHelp.Text      = Get-HelpText
@@ -2026,6 +2460,14 @@ function Start-RigWarden {
     $script:UI.GridSec.Add_SelectionChanged({ Invoke-Safe { Show-SecDetail } })
     $script:UI.BtnSecFix.Add_Click({ Invoke-Safe { Invoke-SecFix } })
     $script:UI.BtnSecDefender.Add_Click({ Invoke-Safe { Start-Process 'windowsdefender:' } })
+
+    # Gaming
+    Build-GamePanel
+    $script:UI.BtnGameAuto.Add_Click({ Invoke-Safe { Start-GameAuto } })
+    $script:UI.BtnGameApply.Add_Click({ Invoke-Safe { Start-GameApplySelected } })
+    $script:UI.BtnGameRec.Add_Click({ Invoke-Safe { Select-RecommendedTweaks } })
+    $script:UI.BtnGameRefresh.Add_Click({ Invoke-Safe { Start-GameRefresh } })
+    Invoke-Safe { Update-GameStatus; Show-GamingChecks }
 
     # Programas
     Build-AppsPanel

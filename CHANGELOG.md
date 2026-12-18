@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.3.0 · 18/12/2026
+
+- Nueva pestaña **Gaming** con 9 ajustes de Windows explicados uno a uno: modo de juego, programación de GPU acelerada por hardware, frecuencia variable en todos los juegos, optimizaciones para juegos en ventana (Windows 11), quitar la grabación en segundo plano de la Game Bar, plan de energía de alto rendimiento, quitar la aceleración del ratón, quitar el aviso de Teclas especiales y, como opción con aviso, desactivar la Integridad de memoria.
+- Botón **Optimizar automáticamente** que aplica de una vez todos los recomendados que falten; también se pueden elegir uno a uno.
+- Cada ajuste muestra si ya está aplicado, cuánto mejora y si requiere reiniciar; todos se pueden deshacer (incluido el plan de energía).
+- **Estado del equipo**: velocidad de la RAM (aviso si falta activar EXPO/XMP), antigüedad del driver de la gráfica, frecuencia del monitor y espacio libre en el disco.
+- En portátiles, el plan de alto rendimiento deja de recomendarse por el consumo de batería.
+
 ## 0.2.0 · 18/12/2026
 
 - Nueva pestaña **Programas**: catálogo de 34 programas en 6 categorías (navegadores, tiendas y launchers de juegos, comunicación, gaming y hardware, música y vídeo, utilidades y seguridad), cada uno con una explicación sencilla.
