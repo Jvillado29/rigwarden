@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.3.0'
+$AppVersion = '0.3.1'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -359,7 +359,13 @@ function Get-RiskAssessment {
     }
     foreach ($t in $targets) {
         $tl = $t.ToLowerInvariant()
-        if ($tl -match '\\appdata\\|\\programdata\\|\\temp\\|\\users\\public\\' -or $tl.StartsWith($win + '\')) {
+        $inSystemFolder = $tl.StartsWith($win + '\system32\') -or $tl.StartsWith($win + '\syswow64\')
+        if ($inSystemFolder) {
+            # Scripts de la propia Windows (por ejemplo, los de Hotpatch): si los firma Microsoft, son legítimos.
+            $ts = Get-FileSignatureInfo $t
+            if ($ts.EsMicrosoft) { continue }
+            $m.Add(@{ Nivel = 'Medio'; Texto = "Ejecuta '$t', que está en la carpeta del sistema pero no tiene firma de Microsoft." })
+        } elseif ($tl -match '\\appdata\\|\\programdata\\|\\temp\\|\\users\\public\\' -or $tl.StartsWith($win + '\')) {
             $m.Add(@{ Nivel = 'Alto'; Texto = "Ejecuta '$t', guardado en una carpeta poco habitual para eso." })
         } else {
             $m.Add(@{ Nivel = 'Medio'; Texto = "Ejecuta el archivo '$t'." })
