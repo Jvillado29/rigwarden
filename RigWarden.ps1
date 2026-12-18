@@ -7,14 +7,14 @@
     Uso (PowerShell):
         irm https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1 | iex
 
-    Versión 0.1: Inicio automático · Procesos · Seguridad · Deshacer
+    Versión 0.2: Inicio automático · Procesos · Seguridad · Programas · Deshacer
 #>
 
 # ----------------------------------------------------------------------------------------------
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.1.0'
+$AppVersion = '0.2.0'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -1038,6 +1038,26 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
+      <TabItem Header="  Programas  ">
+        <Grid Margin="12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <TextBlock x:Name="TxtAppsIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <WrapPanel Grid.Row="1">
+            <Button x:Name="BtnAppsInstall" Style="{StaticResource Primary}" Content="Instalar seleccionados"/>
+            <Button x:Name="BtnAppsRecommended" Content="Marcar la selección recomendada" ToolTip="Marca una selección básica para un PC de juegos: Firefox, Steam, Epic, Discord, HWiNFO, VLC, 7-Zip y Bitwarden."/>
+            <Button x:Name="BtnAppsClear" Content="Desmarcar todo"/>
+            <Button x:Name="BtnAppsCheck" Content="Comprobar qué tengo instalado"/>
+            <Button x:Name="BtnAppsUpgrade" Content="Actualizar todos mis programas"/>
+            <TextBlock x:Name="TxtAppsCount" Margin="8,6,0,8" FontWeight="SemiBold"/>
+          </WrapPanel>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="PanelApps" Margin="0,0,8,0"/>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
       <TabItem Header="  Deshacer  ">
         <Grid Margin="12">
           <Grid.RowDefinitions>
@@ -1110,6 +1130,7 @@ function Get-IntroTexts {
         Auto  = 'Aquí aparece todo lo que se pone en marcha solo al encender el PC o iniciar sesión: programas, tareas programadas, servicios y drivers que no son de Windows. Pulsa "Analizar", haz clic en una fila y lee la explicación de abajo antes de decidir. Colores: rojo = sospechoso, amarillo = conviene revisarlo, gris = restos de programas desinstalados, blanco = normal.'
         Proc  = 'Muestra los programas que se están ejecutando ahora, cuánta CPU consumen y si tienen firma digital. Algunos mineros se esconden cuando abres el Administrador de tareas; esta herramienta no se llama así, por lo que no la detectan. Ten el PC unos minutos sin tocar antes de analizar para pillarlos.'
         Sec   = 'Revisa los puntos que suele atacar el malware: el antivirus y sus exclusiones, bloqueos del sistema, el firewall, el archivo hosts... Haz clic en una comprobación para ver qué significa y, si hay un problema, pulsa el botón de la derecha para solucionarlo.'
+        Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar qué tengo instalado" para ver cuáles tienes ya.'
         Undo  = 'Cada cambio que haces con esta herramienta queda apuntado aquí junto con una copia de seguridad, para poder deshacerlo. Además, puedes crear un punto de restauración de Windows: una "foto" del sistema a la que volver si algo sale mal.'
     }
 }
@@ -1138,6 +1159,10 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Reactivar: deshace una desactivación.
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
+
+== Programas ==
+
+La pestaña Programas instala con un clic los programas más habituales (navegadores, tiendas de juegos, Discord...). Usa winget, el instalador oficial de Microsoft, que descarga cada programa de su fuente original y comprueba que el archivo no se ha modificado. Los programas instalados así se desinstalan como cualquier otro, desde Configuración > Aplicaciones.
 
 == Consejos de seguridad ==
 
@@ -1591,6 +1616,303 @@ function Invoke-SecFix {
     Start-SecScan
 }
 
+# ----------------------------------------------------------------------------------------------
+#  Módulo: Programas (instalación con winget, el instalador de programas de Microsoft)
+# ----------------------------------------------------------------------------------------------
+$script:AppCategories = @(
+    [pscustomobject]@{ Id = 'nav';   Nombre = 'Navegadores';                     Desc = 'Para navegar por internet. Windows ya trae Microsoft Edge: instala otro solo si lo prefieres.' },
+    [pscustomobject]@{ Id = 'game';  Nombre = 'Tiendas y launchers de juegos';   Desc = 'Los programas desde los que se compran, descargan y abren los juegos de cada compañía.' },
+    [pscustomobject]@{ Id = 'chat';  Nombre = 'Comunicación';                    Desc = 'Para hablar con tus amigos mientras juegas o fuera del juego.' },
+    [pscustomobject]@{ Id = 'hw';    Nombre = 'Gaming, rendimiento y hardware';  Desc = 'Para grabar partidas, ver temperaturas y FPS, y comprobar el estado del PC.' },
+    [pscustomobject]@{ Id = 'media'; Nombre = 'Música y vídeo';                  Desc = 'Reproductores de música y vídeo.' },
+    [pscustomobject]@{ Id = 'util';  Nombre = 'Utilidades y seguridad';          Desc = 'Herramientas básicas que conviene tener en cualquier PC.' }
+)
+
+function New-AppItem([string]$Cat, [string]$Nombre, [string]$Id, [string]$Desc, [string]$Source = 'winget', [switch]$Rec) {
+    return [pscustomobject]@{ Cat = $Cat; Nombre = $Nombre; Id = $Id; Source = $Source; Desc = $Desc; Recomendado = [bool]$Rec }
+}
+
+# Identificadores comprobados en el repositorio oficial de winget (microsoft/winget-pkgs) y en la Microsoft Store.
+$script:AppCatalog = @(
+    New-AppItem 'nav'  'Google Chrome'            'Google.Chrome'                  'El navegador más usado: rápido, compatible con todas las webs y sincronizado con tu cuenta de Google.'
+    New-AppItem 'nav'  'Mozilla Firefox'          'Mozilla.Firefox.es-ES'          'Navegador independiente y centrado en la privacidad. Se instala en español.' -Rec
+    New-AppItem 'nav'  'Brave'                    'Brave.Brave'                    'Basado en Chrome, con bloqueo de anuncios y rastreadores ya incluido.'
+    New-AppItem 'nav'  'Opera GX'                 'Opera.OperaGX'                  'Navegador para gamers: permite limitar la CPU y la RAM que usa mientras juegas e integra Discord y Twitch.'
+    New-AppItem 'nav'  'Vivaldi'                  'Vivaldi.Vivaldi'                'Muy personalizable, para quien quiere controlar cada detalle del navegador.'
+
+    New-AppItem 'game' 'Steam'                    'Valve.Steam'                    'La tienda de juegos de PC más grande. Imprescindible para la mayoría de juegos.' -Rec
+    New-AppItem 'game' 'Epic Games Launcher'      'EpicGames.EpicGamesLauncher'    'La tienda de Epic: Fortnite, Rocket League y un juego gratis cada semana.' -Rec
+    New-AppItem 'game' 'EA app'                   'ElectronicArts.EADesktop'       'Para los juegos de EA: Battlefield, EA Sports FC, Apex Legends, Los Sims...'
+    New-AppItem 'game' 'Ubisoft Connect'          'Ubisoft.Connect'                "Para los juegos de Ubisoft: Assassin's Creed, Far Cry, Rainbow Six Siege..."
+    New-AppItem 'game' 'Battle.net'               'Blizzard.BattleNet'             'Para los juegos de Blizzard y Activision: Call of Duty, Overwatch 2, Diablo IV, World of Warcraft...'
+    New-AppItem 'game' 'Rockstar Games Launcher'  'RockstarGames.Launcher'         'Necesario para GTA V, Red Dead Redemption 2 y el resto de juegos de Rockstar.'
+    New-AppItem 'game' 'GOG Galaxy'               'GOG.Galaxy'                     'Tienda de juegos sin DRM (los compras y son tuyos para siempre). También reúne tus otras bibliotecas.'
+    New-AppItem 'game' 'Valorant (Europa)'        'RiotGames.Valorant.EU'          'Instala Valorant con el cliente de Riot y su antitrampas Vanguard. En Windows 11 exige TPM 2.0 y Secure Boot.'
+    New-AppItem 'game' 'League of Legends (EUW)'  'RiotGames.LeagueOfLegends.EUW'  'Instala League of Legends para los servidores de Europa Oeste, con el cliente de Riot.'
+    New-AppItem 'game' 'Xbox'                     '9MV0B5HZVK9Z'                   'La app de Xbox para PC: necesaria para PC Game Pass y los juegos de Microsoft. Se instala desde la Microsoft Store.' 'msstore'
+    New-AppItem 'game' 'Playnite'                 'Playnite.Playnite'              'Biblioteca gratuita que junta los juegos de todas tus tiendas en un único sitio.'
+
+    New-AppItem 'chat' 'Discord'                  'Discord.Discord'                'El chat de voz y texto que usan casi todos los jugadores.' -Rec
+    New-AppItem 'chat' 'TeamSpeak 3'              'TeamSpeakSystems.TeamSpeakClient' 'Chat de voz de muy baja latencia, muy usado por clanes y comunidades.'
+    New-AppItem 'chat' 'Telegram'                 'Telegram.TelegramDesktop'       'Mensajería rápida, con grupos y canales.'
+    New-AppItem 'chat' 'WhatsApp'                 '9NKSQGP7F2NH'                   'WhatsApp para el ordenador, vinculado a tu móvil. Se instala desde la Microsoft Store.' 'msstore'
+
+    New-AppItem 'hw'   'HWiNFO'                   'REALiX.HWiNFO'                  'Muestra temperaturas, voltajes y velocidades de todo el PC. Ideal para comprobar que nada se calienta.' -Rec
+    New-AppItem 'hw'   'MSI Afterburner'          'Guru3D.Afterburner'             'Muestra FPS, temperaturas y uso de CPU y GPU mientras juegas, y permite ajustar la gráfica.'
+    New-AppItem 'hw'   'OBS Studio'               'OBSProject.OBSStudio'           'Para grabar tus partidas o hacer directos en Twitch y YouTube. Gratuito y sin marcas de agua.'
+    New-AppItem 'hw'   'CPU-Z'                    'CPUID.CPU-Z'                    'Información del procesador, la placa base y la RAM (por ejemplo, si la memoria va a su velocidad real).'
+    New-AppItem 'hw'   'GPU-Z'                    'TechPowerUp.GPU-Z'              'Información detallada de la tarjeta gráfica, incluido si Resizable BAR está activado.'
+    New-AppItem 'hw'   'CrystalDiskInfo'          'CrystalDewWorld.CrystalDiskInfo' 'Revisa la salud de los discos duros y SSD para avisarte antes de que fallen.'
+
+    New-AppItem 'media' 'VLC'                     'VideoLAN.VLC'                   'Reproduce cualquier vídeo o audio sin tener que instalar códecs.' -Rec
+    New-AppItem 'media' 'Spotify'                 '9NCBCSZSJRSB'                   'Música en streaming. Se instala desde la Microsoft Store.' 'msstore'
+
+    New-AppItem 'util' '7-Zip'                    '7zip.7zip'                      'Abre y crea archivos comprimidos (.zip, .rar, .7z...). Gratuito y sin publicidad.' -Rec
+    New-AppItem 'util' 'Bitwarden'                'Bitwarden.Bitwarden'            'Gestor de contraseñas gratuito y de código abierto: crea y guarda una contraseña distinta y segura para cada web.' -Rec
+    New-AppItem 'util' 'Malwarebytes'             'Malwarebytes.Malwarebytes'      'Segundo antivirus para análisis puntuales. Ojo: trae 14 días de prueba Premium que sustituyen a Defender mientras duran.'
+    New-AppItem 'util' 'PowerToys'                'Microsoft.PowerToys'            'Utilidades oficiales de Microsoft: organizar ventanas, selector de color, renombrar archivos en grupo...'
+    New-AppItem 'util' 'Everything'               'voidtools.Everything'           'Encuentra cualquier archivo del PC al instante.'
+    New-AppItem 'util' 'Notepad++'                'Notepad++.Notepad++'            'Editor de texto mucho más completo que el Bloc de notas.'
+)
+
+$script:AppChecks    = @{}
+$script:AppStatus    = @{}
+$script:InstalledApps = $null
+
+function Get-WingetPath {
+    $c = Get-Command winget.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c) { return $c.Source }
+    $p = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe'
+    if (Test-FileQuiet $p) { return $p }
+    return $null
+}
+
+function Get-Winget {
+    $w = Get-WingetPath
+    if ($w) { return $w }
+    # En algunas instalaciones nuevas de Windows, winget está pero no se ha registrado todavía.
+    try { Add-AppxPackage -RegisterByFamilyName -MainPackage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -ErrorAction Stop } catch { }
+    $w = Get-WingetPath
+    if ($w) { return $w }
+    $msg = "Para instalar programas hace falta winget, el instalador de programas de Microsoft, y no está disponible en este PC.`n`nSe arregla instalando o actualizando la aplicación 'Instalador de aplicación' desde la Microsoft Store. ¿Quieres abrirla ahora?"
+    if (Ask-YesNo $msg) { Start-Process 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1' }
+    return $null
+}
+
+function ConvertTo-PsLiteral([string]$Text) { return "'" + ($Text -replace "'", "''") + "'" }
+
+function New-InstallScriptText([string]$Winget, [object[]]$Apps) {
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine('$host.UI.RawUI.WindowTitle = ''RigWarden - Instalando programas''')
+    [void]$sb.AppendLine('$winget = ' + (ConvertTo-PsLiteral $Winget))
+    [void]$sb.AppendLine('$apps = @(')
+    foreach ($a in $Apps) {
+        [void]$sb.AppendLine('    @{ N = ' + (ConvertTo-PsLiteral $a.Nombre) + '; I = ' + (ConvertTo-PsLiteral $a.Id) + '; S = ' + (ConvertTo-PsLiteral $a.Source) + ' }')
+    }
+    [void]$sb.AppendLine(')')
+    [void]$sb.Append(@'
+$ok = @(); $fail = @(); $i = 0
+Write-Host 'RigWarden - Instalación de programas' -ForegroundColor Cyan
+Write-Host 'No cierres esta ventana hasta que termine.' -ForegroundColor Yellow
+foreach ($a in $apps) {
+    $i++
+    Write-Host ''
+    Write-Host ('[{0}/{1}] Instalando {2}...' -f $i, $apps.Count, $a.N) -ForegroundColor Cyan
+    & $winget install --id $a.I --exact --source $a.S --accept-package-agreements --accept-source-agreements --silent
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { $ok += $a.N }
+    elseif ($code -eq -1978335135 -or $code -eq -1978335189) { $ok += ($a.N + ' (ya estaba instalado)') }
+    else { $fail += ('{0} (código de error {1})' -f $a.N, $code) }
+}
+Write-Host ''
+Write-Host '==================== RESUMEN ====================' -ForegroundColor Cyan
+foreach ($x in $ok)   { Write-Host ('  Correcto:    ' + $x) -ForegroundColor Green }
+foreach ($x in $fail) { Write-Host ('  Ha fallado:  ' + $x) -ForegroundColor Red }
+if ($fail.Count -gt 0) {
+    Write-Host ''
+    Write-Host 'Si alguno ha fallado, vuelve a intentarlo más tarde o descárgalo desde su web oficial.' -ForegroundColor Yellow
+}
+Write-Host ''
+Read-Host 'Pulsa Enter para cerrar esta ventana'
+'@)
+    return $sb.ToString()
+}
+
+function New-UpgradeScriptText([string]$Winget) {
+    $head = '$host.UI.RawUI.WindowTitle = ''RigWarden - Actualizando programas''' + "`r`n" + '$winget = ' + (ConvertTo-PsLiteral $Winget) + "`r`n"
+    return $head + @'
+Write-Host 'RigWarden - Actualizando todos los programas' -ForegroundColor Cyan
+Write-Host 'No cierres esta ventana hasta que termine.' -ForegroundColor Yellow
+Write-Host ''
+& $winget upgrade --all --accept-package-agreements --accept-source-agreements --silent
+Write-Host ''
+Read-Host 'Terminado. Pulsa Enter para cerrar esta ventana'
+'@
+}
+
+function Start-ScriptWindow([string]$Prefix, [string]$Content) {
+    $file = Join-Path $script:DataDir ($Prefix + '-' + (Get-Timestamp) + '.ps1')
+    [IO.File]::WriteAllText($file, $Content, (New-Object Text.UTF8Encoding($true)))
+    Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $file + '"')
+}
+
+function Get-InstalledAppIds([string]$Winget) {
+    $set = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $tmp = Join-Path $env:TEMP ('rigwarden-programas-' + (Get-Timestamp) + '.json')
+    & $Winget export -o $tmp --accept-source-agreements 2>&1 | Out-Null
+    if (Test-FileQuiet $tmp) {
+        try {
+            $j = [IO.File]::ReadAllText($tmp) | ConvertFrom-Json
+            foreach ($s in @($j.Sources)) { foreach ($p in @($s.Packages)) { if ($p.PackageIdentifier) { [void]$set.Add([string]$p.PackageIdentifier) } } }
+        } catch { }
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+    return , $set
+}
+
+function New-Brush([string]$Hex) { return (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Hex) }
+
+function Build-AppsPanel {
+    $panel = $script:UI.PanelApps
+    $panel.Children.Clear()
+    $script:AppChecks = @{}
+    $script:AppStatus = @{}
+    foreach ($cat in $script:AppCategories) {
+        $h = New-Object System.Windows.Controls.TextBlock
+        $h.Text = $cat.Nombre
+        $h.FontSize = 16
+        $h.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $h.Foreground = New-Brush '#1F4E79'
+        $h.Margin = [System.Windows.Thickness]::new(0, 10, 0, 2)
+        [void]$panel.Children.Add($h)
+
+        $d = New-Object System.Windows.Controls.TextBlock
+        $d.Text = $cat.Desc
+        $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $d.Foreground = New-Brush '#555555'
+        $d.Margin = [System.Windows.Thickness]::new(0, 0, 0, 8)
+        [void]$panel.Children.Add($d)
+
+        $wrap = New-Object System.Windows.Controls.WrapPanel
+        foreach ($app in @($script:AppCatalog | Where-Object { $_.Cat -eq $cat.Id })) {
+            $card = New-Object System.Windows.Controls.Border
+            $card.Background = New-Brush '#FFFFFF'
+            $card.BorderBrush = New-Brush '#C9D3DD'
+            $card.BorderThickness = [System.Windows.Thickness]::new(1)
+            $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
+            $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
+            $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
+            $card.Width = 285
+
+            $sp = New-Object System.Windows.Controls.StackPanel
+            $cb = New-Object System.Windows.Controls.CheckBox
+            $cb.Content = $app.Nombre
+            $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
+            $cb.Tag = $app.Id
+            $cb.Add_Click({ Invoke-Safe { Update-AppCount } })
+            [void]$sp.Children.Add($cb)
+
+            $tb = New-Object System.Windows.Controls.TextBlock
+            $tb.Text = $app.Desc
+            $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
+            $tb.FontSize = 12
+            $tb.Foreground = New-Brush '#444444'
+            $tb.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
+            [void]$sp.Children.Add($tb)
+
+            $st = New-Object System.Windows.Controls.TextBlock
+            $st.Text = 'Ya instalado'
+            $st.FontSize = 12
+            $st.FontWeight = [System.Windows.FontWeights]::SemiBold
+            $st.Foreground = New-Brush '#2E7D32'
+            $st.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
+            $st.Visibility = [System.Windows.Visibility]::Collapsed
+            [void]$sp.Children.Add($st)
+
+            $card.Child = $sp
+            [void]$wrap.Children.Add($card)
+            $script:AppChecks[$app.Id] = $cb
+            $script:AppStatus[$app.Id] = $st
+        }
+        [void]$panel.Children.Add($wrap)
+    }
+    Update-AppCount
+}
+
+function Get-SelectedApps {
+    return @($script:AppCatalog | Where-Object { $script:AppChecks[$_.Id] -and $script:AppChecks[$_.Id].IsChecked })
+}
+
+function Test-AppInstalled($App) {
+    return ($null -ne $script:InstalledApps -and $script:InstalledApps.Contains($App.Id))
+}
+
+function Update-AppCount {
+    $n = @(Get-SelectedApps).Count
+    if ($n -eq 0) { $script:UI.TxtAppsCount.Text = 'Ningún programa seleccionado.' }
+    elseif ($n -eq 1) { $script:UI.TxtAppsCount.Text = '1 programa seleccionado.' }
+    else { $script:UI.TxtAppsCount.Text = "$n programas seleccionados." }
+    $script:UI.BtnAppsInstall.IsEnabled = ($n -gt 0)
+}
+
+function Select-RecommendedApps {
+    foreach ($a in $script:AppCatalog) {
+        if ($a.Recomendado -and -not (Test-AppInstalled $a)) { $script:AppChecks[$a.Id].IsChecked = $true }
+    }
+    Update-AppCount
+}
+
+function Clear-AppSelection {
+    foreach ($cb in $script:AppChecks.Values) { $cb.IsChecked = $false }
+    Update-AppCount
+}
+
+function Start-AppsCheck {
+    $w = Get-Winget
+    if (-not $w) { return }
+    Set-Busy 'Comprobando qué programas tienes instalados (puede tardar hasta un minuto)...'
+    $script:InstalledApps = Get-InstalledAppIds $w
+    $n = 0
+    foreach ($a in $script:AppCatalog) {
+        if (Test-AppInstalled $a) {
+            $n++
+            $script:AppStatus[$a.Id].Visibility = [System.Windows.Visibility]::Visible
+            $script:AppChecks[$a.Id].IsChecked = $false
+        } else {
+            $script:AppStatus[$a.Id].Visibility = [System.Windows.Visibility]::Collapsed
+        }
+    }
+    Update-AppCount
+    Clear-Busy "Programas: tienes instalados $n de los $($script:AppCatalog.Count) del catálogo."
+}
+
+function Start-AppsInstall {
+    $sel = @(Get-SelectedApps)
+    if ($sel.Count -eq 0) { Show-Info 'Marca primero los programas que quieras instalar.'; return }
+    $w = Get-Winget
+    if (-not $w) { return }
+    $list = ($sel | ForEach-Object { '  - ' + $_.Nombre }) -join "`n"
+    $msg = "Se van a instalar estos programas:`n`n$list`n`nSe descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft, y se instalan solos, sin tener que ir pulsando Siguiente.`n`nSe abrirá una ventana con el progreso: no la cierres hasta que termine. Mientras tanto puedes seguir usando RigWarden.`n`n¿Empezar?"
+    if (-not (Ask-YesNo $msg)) { return }
+    Start-ScriptWindow 'instalar' (New-InstallScriptText $w $sel)
+    Add-ChangeLog 'Programas' ('Instalación lanzada: ' + (($sel | ForEach-Object { $_.Nombre }) -join ', ') + '. Para desinstalar, usa Configuración > Aplicaciones.') 'Info' @{}
+    foreach ($a in $sel) { $script:AppChecks[$a.Id].IsChecked = $false }
+    Update-AppCount
+    Update-UndoGrid
+    $script:UI.TxtStatus.Text = 'Instalación en marcha en otra ventana. Cuando termine, pulsa "Comprobar qué tengo instalado".'
+}
+
+function Start-AppsUpgrade {
+    $w = Get-Winget
+    if (-not $w) { return }
+    $msg = "Se buscarán actualizaciones de todos los programas del PC que winget reconoce y se instalarán automáticamente.`n`nSe abrirá una ventana con el progreso. Conviene cerrar antes los programas que se vayan a actualizar (navegadores, Discord, launchers...).`n`n¿Continuar?"
+    if (-not (Ask-YesNo $msg)) { return }
+    Start-ScriptWindow 'actualizar' (New-UpgradeScriptText $w)
+    Add-ChangeLog 'Programas' 'Actualización de todos los programas lanzada' 'Info' @{}
+    Update-UndoGrid
+    $script:UI.TxtStatus.Text = 'Actualización en marcha en otra ventana.'
+}
+
 # --- Pestaña: Deshacer ------------------------------------------------------------------------
 function Update-UndoGrid {
     $t = New-Table @('Id', 'Fecha', 'Modulo', 'Descripcion', 'Estado')
@@ -1671,6 +1993,7 @@ function Start-RigWarden {
     $script:UI.TxtAutoIntro.Text = $intro.Auto
     $script:UI.TxtProcIntro.Text = $intro.Proc
     $script:UI.TxtSecIntro.Text  = $intro.Sec
+    $script:UI.TxtAppsIntro.Text = $intro.Apps
     $script:UI.TxtUndoIntro.Text = $intro.Undo
     $script:UI.TxtHelp.Text      = Get-HelpText
     $script:UI.TxtStatus.Text    = 'Listo. Empieza por la pestaña "Inicio automático" y pulsa "Analizar".'
@@ -1703,6 +2026,14 @@ function Start-RigWarden {
     $script:UI.GridSec.Add_SelectionChanged({ Invoke-Safe { Show-SecDetail } })
     $script:UI.BtnSecFix.Add_Click({ Invoke-Safe { Invoke-SecFix } })
     $script:UI.BtnSecDefender.Add_Click({ Invoke-Safe { Start-Process 'windowsdefender:' } })
+
+    # Programas
+    Build-AppsPanel
+    $script:UI.BtnAppsInstall.Add_Click({ Invoke-Safe { Start-AppsInstall } })
+    $script:UI.BtnAppsRecommended.Add_Click({ Invoke-Safe { Select-RecommendedApps } })
+    $script:UI.BtnAppsClear.Add_Click({ Invoke-Safe { Clear-AppSelection } })
+    $script:UI.BtnAppsCheck.Add_Click({ Invoke-Safe { Start-AppsCheck } })
+    $script:UI.BtnAppsUpgrade.Add_Click({ Invoke-Safe { Start-AppsUpgrade } })
 
     # Deshacer
     $script:UI.GridUndo.Add_SelectionChanged({ Invoke-Safe { Show-UndoDetail } })

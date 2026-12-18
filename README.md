@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión" src="https://img.shields.io/badge/versión-0.1.0-27D3A2">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-0.2.0-27D3A2">
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
@@ -11,7 +11,7 @@
 
 **RigWarden** es el guardián de tu PC: una herramienta gratuita para Windows que te enseña **todo lo que se pone en marcha en tu PC**, te explica en lenguaje sencillo **qué es cada cosa y por qué podría ser peligrosa**, y te deja decidir qué mantener, qué desactivar y qué eliminar. Todo lo que cambies se puede deshacer.
 
-Hoy vigila y protege; la **limpieza (debloat)** y los **ajustes para juegos** llegan en las próximas versiones (ver la hoja de ruta).
+Hoy vigila, protege e **instala los programas que necesitas**; la **limpieza (debloat)** y los **ajustes para juegos** llegan en las próximas versiones (ver la hoja de ruta).
 
 Nació después de limpiar un PC de juegos infectado con un minero de criptomonedas que se escondía cada vez que se abría el Administrador de tareas. RigWarden está pensada para que cualquiera pueda detectar algo así sin ser experto.
 
@@ -34,6 +34,7 @@ Acepta el aviso de Windows para darle permisos de administrador y se abrirá la 
 | **Inicio automático** | Lista lo que arranca solo: registro, carpeta Inicio, tareas programadas, servicios, drivers y suscripciones WMI. Comprueba la **firma digital** de cada archivo, marca en colores lo sospechoso y explica el motivo. Para cada elemento eliges **Mantener**, **Desactivar** o **Eliminar**. |
 | **Procesos** | Mide durante 5 segundos qué programas consumen CPU, sin abrir el Administrador de tareas, para pillar a los mineros que se esconden. |
 | **Seguridad** | Revisa el antivirus y sus **exclusiones**, bloqueos del sistema, programas sustituidos, Winlogon, firewall, control de cuentas, archivo hosts, proxy, Secure Boot y TPM. Si algo falla, un botón lo soluciona. |
+| **Programas** | Instala de una vez lo que necesita un PC recién estrenado: navegadores, tiendas de juegos (Steam, Epic, EA, Ubisoft, Battle.net, Riot, Xbox...), Discord y utilidades. Cada programa explica para qué sirve. Detecta cuáles tienes ya y actualiza todos con un clic. |
 | **Deshacer** | Historial de todos los cambios con su copia de seguridad, para revertirlos uno a uno. También crea puntos de restauración de Windows. |
 | **Ayuda** | Qué significan los colores, qué es la firma digital y qué hace cada botón. |
 
@@ -61,17 +62,22 @@ Acepta el aviso de Windows para darle permisos de administrador y se abrirá la 
 - Windows 10 o Windows 11.
 - Windows PowerShell 5.1, que viene incluido en Windows, o PowerShell 7.
 - Permisos de administrador.
+- Para la pestaña Programas: **winget** (el *Instalador de aplicación* de Microsoft), que ya viene en Windows 10 y 11 actualizados. Si falta, RigWarden te lleva a la Microsoft Store para instalarlo.
 
-## Limitaciones de la versión 0.1
+## Limitaciones de la versión 0.2
 
 - La ventana se queda congelada unos segundos mientras analiza. Es normal.
 - Los servicios y drivers dentro de `C:\Windows` cuyo fabricante dice ser Microsoft se omiten sin comprobar la firma completa, para que el análisis sea rápido.
 - Las suscripciones WMI eliminadas no se pueden restaurar de forma automática; se guarda una copia en texto.
+- Los programas se instalan para la cuenta que ejecuta RigWarden. Algunos (Discord, Spotify...) se instalan solo para ese usuario de Windows.
+- Xbox, WhatsApp y Spotify se instalan desde la Microsoft Store.
+- Las instalaciones no aparecen en *Deshacer*: los programas se desinstalan desde *Configuración > Aplicaciones*.
 - RigWarden ayuda a revisar, pero **no es un antivirus**: complementa a Microsoft Defender, no lo sustituye.
 
 ## Hoja de ruta
 
 - [x] Inicio automático, procesos, seguridad y deshacer
+- [x] Instalador de programas (navegadores, launchers, Discord, utilidades)
 - [ ] **Debloat**: quitar aplicaciones preinstaladas, telemetría y anuncios, explicando cada opción
 - [ ] **Gaming**: programación de GPU por hardware, modo de juego, plan de energía y comprobación de Resizable BAR, velocidad de la RAM, TPM y Secure Boot
 - [ ] Análisis en segundo plano, sin congelar la ventana
