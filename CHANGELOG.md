@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.4.1 · 19/12/2026
+
+- Los títulos largos de las tarjetas (Limpieza, Gaming y Programas) ya no se cortan: pasan a la línea siguiente.
+
 ## 0.4.0 · 18/12/2026
 
 Nueva pestaña **Limpieza** (debloat):

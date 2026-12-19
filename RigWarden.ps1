@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.4.0'
+$AppVersion = '0.4.1'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -2040,6 +2040,14 @@ function Get-InstalledAppIds([string]$Winget) {
 
 function New-Brush([string]$Hex) { return (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Hex) }
 
+function New-WrapLabel([string]$Text) {
+    # Etiqueta de una casilla: con TextBlock el texto largo pasa a la línea siguiente en vez de cortarse.
+    $tb = New-Object System.Windows.Controls.TextBlock
+    $tb.Text = $Text
+    $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    return $tb
+}
+
 function Build-AppsPanel {
     $panel = $script:UI.PanelApps
     $panel.Children.Clear()
@@ -2074,7 +2082,7 @@ function Build-AppsPanel {
 
             $sp = New-Object System.Windows.Controls.StackPanel
             $cb = New-Object System.Windows.Controls.CheckBox
-            $cb.Content = $app.Nombre
+            $cb.Content = New-WrapLabel $app.Nombre
             $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
             $cb.Tag = $app.Id
             $cb.Add_Click({ Invoke-Safe { Update-AppCount } })
@@ -2502,7 +2510,7 @@ function Build-GamePanel {
         $sp = New-Object System.Windows.Controls.StackPanel
 
         $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = $t.Nombre
+        $cb.Content = New-WrapLabel $t.Nombre
         $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
         $cb.Tag = $t.Id
         $cb.Add_Click({ Invoke-Safe { Update-GameCount } })
@@ -2806,7 +2814,7 @@ function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Statu
         $sp = New-Object System.Windows.Controls.StackPanel
 
         $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = $t.Nombre
+        $cb.Content = New-WrapLabel $t.Nombre
         $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
         $cb.Tag = $t.Id
         $cb.Add_Click($OnClick)
@@ -2921,7 +2929,7 @@ function Build-BloatPanel {
         $card.Width = 285
         $sp = New-Object System.Windows.Controls.StackPanel
         $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = $b.Nombre
+        $cb.Content = New-WrapLabel $b.Nombre
         $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
         $cb.Tag = $b.Id
         $cb.Add_Click({ Invoke-Safe { Update-CleanCount } })
