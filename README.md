@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión" src="https://img.shields.io/badge/versión-0.5.0-27D3A2">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-0.5.1-27D3A2">
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
@@ -85,6 +85,10 @@ Acepta el aviso de Windows para darle permisos de administrador y se abrirá la 
 - [x] **Limpieza (debloat)**: quitar aplicaciones preinstaladas, telemetría y anuncios, explicando cada opción
 - [ ] Análisis en segundo plano, sin congelar la ventana
 - [ ] Exportar un informe del equipo
+
+## Créditos
+
+- Logotipos de los programas del catálogo: [Simple Icons](https://simpleicons.org) (CC0). Iconos de Playnite, PowerToys y CrystalDiskInfo: sacados de su código fuente (MIT). Cada marca pertenece a su dueño y solo se usa para identificar el programa.
 
 ## Licencia
 
