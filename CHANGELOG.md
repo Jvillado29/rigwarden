@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.5.2 · 19/12/2026
+
+- **Programas:** Everything, GPU-Z y HWiNFO muestran su icono oficial.
+
 ## 0.5.1 · 19/12/2026
 
 - **Programas:** los programas que no tienes instalados ya no muestran solo su inicial. 26 llevan su logotipo (de la biblioteca abierta Simple Icons, licencia CC0), dibujado en vectorial sobre su color. Playnite, PowerToys y CrystalDiskInfo llevan su icono oficial, sacado de su código fuente abierto (licencia MIT). Xbox lleva un mando. Los que tienes instalados siguen mostrando el icono real de tu PC. Todo va dentro del script: no se descarga nada.
