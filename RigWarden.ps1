@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.4.1'
+$AppVersion = '0.5.0'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -1029,27 +1029,95 @@ function Get-StateOrder([string]$Estado) {
 $script:Xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="RigWarden" Height="800" Width="1220" MinHeight="620" MinWidth="980"
-        WindowStartupLocation="CenterScreen" Background="#F4F6F9" FontFamily="Segoe UI" FontSize="13">
+        Title="RigWarden" Height="840" Width="1320" MinHeight="640" MinWidth="1080"
+        WindowStartupLocation="CenterScreen" Background="#EDF1F4" Foreground="#17212B"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
     <Style TargetType="Button">
-      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Padding" Value="14,7"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#B8C4D0"/>
+      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="BorderBrush" Value="#C3CDD6"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="Ring" CornerRadius="6" BorderBrush="#0E9C78" BorderThickness="2" Margin="-3" Visibility="Collapsed"/>
+              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F2F5F7"/><Setter Property="BorderBrush" Value="#9FAEBB"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#E4E9ED"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="#1F4E79"/>
+      <Setter Property="Background" Value="#0E9C78"/>
       <Setter Property="Foreground" Value="White"/>
-      <Setter Property="BorderBrush" Value="#1F4E79"/>
+      <Setter Property="BorderBrush" Value="#0E9C78"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#0B8667"/><Setter Property="BorderBrush" Value="#0B8667"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#097257"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Foreground" Value="#A4262C"/>
-      <Setter Property="BorderBrush" Value="#D9A0A3"/>
+      <Setter Property="Foreground" Value="#B4232F"/>
+      <Setter Property="BorderBrush" Value="#E3AEB3"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FCEDEE"/><Setter Property="BorderBrush" Value="#C9707A"/></Trigger>
+      </Style.Triggers>
     </Style>
+
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="#8D9BA8" Background="White" VerticalAlignment="Top" Margin="0,1,0,0">
+                <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              </Border>
+              <ContentPresenter x:Name="Cp" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="HasContent" Value="False"><Setter TargetName="Cp" Property="Margin" Value="0"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#0E9C78"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="#0E9C78"/><Setter TargetName="Box" Property="BorderBrush" Value="#0E9C78"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#0B7A5E"/><Setter TargetName="Box" Property="BorderThickness" Value="2.5"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="BorderBrush" Value="#C3CDD6"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Padding" Value="6,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+
     <Style TargetType="DataGrid">
       <Setter Property="AutoGenerateColumns" Value="False"/>
       <Setter Property="IsReadOnly" Value="True"/>
@@ -1057,61 +1125,177 @@ $script:Xaml = @'
       <Setter Property="CanUserAddRows" Value="False"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-      <Setter Property="HorizontalGridLinesBrush" Value="#E3E8ED"/>
+      <Setter Property="HorizontalGridLinesBrush" Value="#E6EBEF"/>
       <Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#C9D3DD"/>
+      <Setter Property="RowBackground" Value="White"/>
+      <Setter Property="BorderBrush" Value="#D9E0E6"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="RowHeaderWidth" Value="0"/>
+      <Setter Property="MinRowHeight" Value="32"/>
+      <Setter Property="ColumnHeaderHeight" Value="36"/>
+    </Style>
+    <Style TargetType="DataGridColumnHeader">
+      <Setter Property="Background" Value="#F5F7F9"/>
+      <Setter Property="Foreground" Value="#5A6876"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="BorderBrush" Value="#D9E0E6"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style TargetType="DataGridCell">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridCell">
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CDEBE1"/><Setter Property="Foreground" Value="#17212B"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="RiskRow" TargetType="DataGridRow">
       <Style.Triggers>
-        <DataTrigger Binding="{Binding Riesgo}" Value="Sospechoso"><Setter Property="Background" Value="#FFE3E3"/></DataTrigger>
-        <DataTrigger Binding="{Binding Riesgo}" Value="Revisar"><Setter Property="Background" Value="#FFF4D6"/></DataTrigger>
-        <DataTrigger Binding="{Binding Riesgo}" Value="Resto"><Setter Property="Background" Value="#EFEFEF"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Desactivado"><Setter Property="Foreground" Value="#888888"/></DataTrigger>
+        <DataTrigger Binding="{Binding Riesgo}" Value="Sospechoso"><Setter Property="Background" Value="#FBE4E6"/></DataTrigger>
+        <DataTrigger Binding="{Binding Riesgo}" Value="Revisar"><Setter Property="Background" Value="#FDF1DC"/></DataTrigger>
+        <DataTrigger Binding="{Binding Riesgo}" Value="Resto"><Setter Property="Background" Value="#F0F2F4"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Desactivado"><Setter Property="Foreground" Value="#8A96A2"/></DataTrigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="StateRow" TargetType="DataGridRow">
       <Style.Triggers>
-        <DataTrigger Binding="{Binding Estado}" Value="Problema"><Setter Property="Background" Value="#FFE3E3"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Atención"><Setter Property="Background" Value="#FFF4D6"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Correcto"><Setter Property="Background" Value="#E8F5EC"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Info"><Setter Property="Background" Value="#EAF1FB"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Deshecho"><Setter Property="Foreground" Value="#888888"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Problema"><Setter Property="Background" Value="#FBE4E6"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Atención"><Setter Property="Background" Value="#FDF1DC"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Correcto"><Setter Property="Background" Value="#E6F4EC"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Info"><Setter Property="Background" Value="#E8F0FA"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Deshecho"><Setter Property="Foreground" Value="#8A96A2"/></DataTrigger>
       </Style.Triggers>
     </Style>
+
     <Style x:Key="Detail" TargetType="Border">
       <Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#C9D3DD"/>
+      <Setter Property="BorderBrush" Value="#D9E0E6"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="12"/>
-      <Setter Property="Margin" Value="0,10,0,0"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="16,14"/>
+      <Setter Property="Margin" Value="0,12,0,0"/>
+    </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
     </Style>
     <Style x:Key="Intro" TargetType="TextBlock">
       <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="MaxWidth" Value="880"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="LineHeight" Value="20"/>
+      <Setter Property="Margin" Value="0,0,0,16"/>
+      <Setter Property="Foreground" Value="#5A6876"/>
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Margin" Value="0,18,0,2"/>
+    </Style>
+    <Style x:Key="SectionNote" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="MaxWidth" Value="880"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="Foreground" Value="#5A6876"/>
       <Setter Property="Margin" Value="0,0,0,10"/>
-      <Setter Property="Foreground" Value="#333333"/>
+    </Style>
+
+    <Style TargetType="TabControl">
+      <Setter Property="TabStripPlacement" Value="Left"/>
+      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabControl">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="224"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border Grid.Column="0" Background="#18232E">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,24,16,28">
+                    <Grid Width="38" Height="38">
+                      <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="34" Foreground="#2FD6A6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <TextBlock Text="&#xE890;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#2FD6A6" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2"/>
+                    </Grid>
+                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="RigWarden" Foreground="White" FontSize="18" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+                      <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="#8B9BAA" FontSize="11.5"/>
+                    </StackPanel>
+                  </StackPanel>
+                  <TextBlock DockPanel.Dock="Bottom" Text="Todo lo que cambies queda apuntado en Deshacer." Foreground="#8B9BAA" FontSize="11.5" TextWrapping="Wrap" Margin="24,0,22,20"/>
+                  <TabPanel IsItemsHost="True" Margin="12,0,12,0"/>
+                </DockPanel>
+              </Border>
+              <Border Grid.Column="1" Padding="32,26,28,16">
+                <ContentPresenter ContentSource="SelectedContent"/>
+              </Border>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="#B3C0CB"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Margin="0,1" Padding="12,9" Width="200">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Rectangle x:Name="Bar" Width="3" Height="18" RadiusX="1.5" RadiusY="1.5" Fill="#2FD6A6" HorizontalAlignment="Left" Margin="-12,0,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#203040"/><Setter Property="Foreground" Value="#E6ECF1"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#263A4C"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter TargetName="Ico" Property="Foreground" Value="#2FD6A6"/>
+                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#2FD6A6"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
   </Window.Resources>
 
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="#1F4E79" Padding="18,12">
-      <StackPanel>
-        <TextBlock x:Name="TxtTitle" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock x:Name="TxtSubtitle" Foreground="#D6E4F0"/>
-      </StackPanel>
-    </Border>
-    <Border DockPanel.Dock="Bottom" Background="#E9EEF3" Padding="12,6">
-      <TextBlock x:Name="TxtStatus"/>
+    <Border DockPanel.Dock="Bottom" Background="#18232E" Padding="24,7">
+      <DockPanel>
+        <Ellipse Width="7" Height="7" Fill="#2FD6A6" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBlock x:Name="TxtStatus" Foreground="#C9D3DC" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      </DockPanel>
     </Border>
 
-    <TabControl x:Name="Tabs" Margin="10">
+    <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0">
 
-      <TabItem Header="  Inicio automático  ">
-        <Grid Margin="12">
+      <TabItem Header="Inicio automático" Tag="&#xE7E8;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtAutoIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Inicio automático" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtAutoIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnAutoScan" Style="{StaticResource Primary}" Content="Analizar"/>
             <CheckBox x:Name="ChkAutoRisk" Content="Mostrar solo lo que conviene revisar" Margin="8,6,16,8" IsChecked="True"/>
@@ -1151,12 +1335,12 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Procesos  ">
-        <Grid Margin="12">
+      <TabItem Header="Procesos" Tag="&#xE9D9;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtProcIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Procesos" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtProcIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnProcScan" Style="{StaticResource Primary}" Content="Analizar procesos (5 segundos)"/>
             <CheckBox x:Name="ChkProcRisk" Content="Mostrar solo lo que conviene revisar" Margin="8,6,16,8"/>
@@ -1190,16 +1374,16 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Seguridad  ">
-        <Grid Margin="12">
+      <TabItem Header="Seguridad" Tag="&#xEA18;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtSecIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Seguridad" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtSecIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnSecScan" Style="{StaticResource Primary}" Content="Comprobar"/>
             <Button x:Name="BtnSecDefender" Content="Abrir Seguridad de Windows"/>
-            <TextBlock x:Name="TxtSecSummary" Margin="8,6,0,8" FontWeight="SemiBold"/>
+            <TextBlock x:Name="TxtSecSummary" Margin="8,8,0,8" FontWeight="SemiBold"/>
           </WrapPanel>
           <DataGrid x:Name="GridSec" Grid.Row="2" RowStyle="{StaticResource StateRow}">
             <DataGrid.Columns>
@@ -1222,12 +1406,12 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Limpieza  ">
-        <Grid Margin="12">
+      <TabItem Header="Limpieza" Tag="&#xE75C;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtCleanIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Limpieza" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtCleanIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnCleanAuto" Style="{StaticResource Primary}" Content="Limpieza recomendada" ToolTip="Quita las apps preinstaladas recomendadas y aplica todos los ajustes recomendados de privacidad y anuncios."/>
             <Button x:Name="BtnCleanApply" Content="Aplicar seleccionados"/>
@@ -1237,14 +1421,14 @@ $script:Xaml = @'
           </WrapPanel>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,8,0">
-              <TextBlock Text="Apps preinstaladas" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,4,0,2"/>
-              <TextBlock Text="Solo aparecen las que tienes instaladas. Las apps importantes (Microsoft Store, Xbox, Calculadora, Fotos, Seguridad de Windows...) nunca se tocan." TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,8"/>
+              <TextBlock Text="Apps preinstaladas" Style="{StaticResource SectionTitle}" Margin="0,0,0,2"/>
+              <TextBlock Text="Solo aparecen las que tienes instaladas. Las apps importantes (Microsoft Store, Xbox, Calculadora, Fotos, Seguridad de Windows...) nunca se tocan." Style="{StaticResource SectionNote}"/>
               <StackPanel x:Name="PanelBloat"/>
-              <TextBlock Text="Privacidad y anuncios" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,10,0,2"/>
-              <TextBlock Text="Ajustes de Windows para quitar publicidad y reducir los datos que se envían a Microsoft. No afectan a la seguridad ni a las actualizaciones." TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,8"/>
+              <TextBlock Text="Privacidad y anuncios" Style="{StaticResource SectionTitle}"/>
+              <TextBlock Text="Ajustes de Windows para quitar publicidad y reducir los datos que se envían a Microsoft. No afectan a la seguridad ni a las actualizaciones." Style="{StaticResource SectionNote}"/>
               <StackPanel x:Name="PanelPriv"/>
-              <TextBlock Text="Liberar espacio" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,10,0,6"/>
-              <Border Style="{StaticResource Detail}" Margin="0,0,10,10">
+              <TextBlock Text="Liberar espacio" Style="{StaticResource SectionTitle}" Margin="0,18,0,8"/>
+              <Border Style="{StaticResource Detail}" Margin="0,0,12,12" MaxWidth="732" HorizontalAlignment="Left">
                 <StackPanel>
                   <TextBlock x:Name="TxtTempInfo" TextWrapping="Wrap" Text="Pulsa &quot;Calcular espacio&quot; para ver cuánto ocupan los archivos temporales que ya no hacen falta."/>
                   <WrapPanel Margin="0,8,0,0">
@@ -1258,12 +1442,12 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Gaming  ">
-        <Grid Margin="12">
+      <TabItem Header="Gaming" Tag="&#xE7FC;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtGameIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Gaming" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtGameIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnGameAuto" Style="{StaticResource Primary}" Content="Optimizar automáticamente" ToolTip="Activa de una vez todos los ajustes recomendados que todavía no tienes."/>
             <Button x:Name="BtnGameApply" Content="Aplicar seleccionados"/>
@@ -1273,23 +1457,23 @@ $script:Xaml = @'
           </WrapPanel>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,8,0">
-              <TextBlock Text="Estado del equipo" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,4,0,6"/>
-              <Border Style="{StaticResource Detail}" Margin="0,0,10,10">
-                <TextBlock x:Name="TxtGameChecks" TextWrapping="Wrap"/>
+              <TextBlock Text="Estado del equipo" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+              <Border Style="{StaticResource Detail}" Margin="0,0,12,6" MaxWidth="1104" HorizontalAlignment="Left">
+                <StackPanel x:Name="PanelGameChecks"/>
               </Border>
-              <TextBlock Text="Ajustes de Windows para jugar" FontSize="16" FontWeight="SemiBold" Foreground="#1F4E79" Margin="0,10,0,6"/>
+              <TextBlock Text="Ajustes de Windows para jugar" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
               <StackPanel x:Name="PanelGame"/>
             </StackPanel>
           </ScrollViewer>
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Programas  ">
-        <Grid Margin="12">
+      <TabItem Header="Programas" Tag="&#xE71D;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtAppsIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Programas" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtAppsIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnAppsInstall" Style="{StaticResource Primary}" Content="Instalar seleccionados"/>
             <Button x:Name="BtnAppsRecommended" Content="Marcar la selección recomendada" ToolTip="Marca una selección básica para un PC de juegos: Firefox, Steam, Epic, Discord, HWiNFO, VLC, 7-Zip y Bitwarden."/>
@@ -1304,12 +1488,12 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Deshacer  ">
-        <Grid Margin="12">
+      <TabItem Header="Deshacer" Tag="&#xE7A7;">
+        <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <TextBlock x:Name="TxtUndoIntro" Grid.Row="0" Style="{StaticResource Intro}"/>
+          <StackPanel Grid.Row="0"><TextBlock Text="Deshacer" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtUndoIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
             <Button x:Name="BtnRestorePoint" Style="{StaticResource Primary}" Content="Crear punto de restauración"/>
             <Button x:Name="BtnOpenRstrui" Content="Abrir Restaurar sistema de Windows"/>
@@ -1335,9 +1519,12 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="  Ayuda  ">
-        <ScrollViewer Margin="12" VerticalScrollBarVisibility="Auto">
-          <TextBlock x:Name="TxtHelp" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"/>
+      <TabItem Header="Ayuda" Tag="&#xE897;">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Text="Ayuda" Style="{StaticResource PageTitle}" Margin="0,0,0,12"/>
+            <TextBlock x:Name="TxtHelp" TextWrapping="Wrap" MaxWidth="880" HorizontalAlignment="Left" LineHeight="21"/>
+          </StackPanel>
         </ScrollViewer>
       </TabItem>
 
@@ -2040,6 +2227,282 @@ function Get-InstalledAppIds([string]$Winget) {
 
 function New-Brush([string]$Hex) { return (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Hex) }
 
+# --- Elementos visuales comunes ---------------------------------------------------------------
+# Iconos: fuente de iconos de Windows (Segoe Fluent Icons en Windows 11, Segoe MDL2 Assets en Windows 10).
+$script:IconFontObj = $null
+function Get-IconFont {
+    if (-not $script:IconFontObj) { $script:IconFontObj = New-Object System.Windows.Media.FontFamily('Segoe Fluent Icons, Segoe MDL2 Assets') }
+    return $script:IconFontObj
+}
+
+function Get-UiStyle([string]$Key) { return $script:UI.Window.FindResource($Key) }
+
+$script:Colors = @{
+    Ink = '#17212B'; Muted = '#5A6876'; Line = '#D9E0E6'; LineHover = '#AEBBC6'
+    Accent = '#0E9C78'; AccentSoft = '#E1F5EF'; AccentInk = '#0B7A5E'; Selected = '#F3FBF8'
+    Ok = '#1E7F4F'; OkSoft = '#E3F4EB'; Warn = '#9A5B00'; WarnSoft = '#FDF1DC'
+    Bad = '#B4232F'; BadSoft = '#FBE4E6'; Off = '#6B7682'; OffSoft = '#EEF1F4'
+    TileInk = '#2C4A63'; TileSoft = '#E8EEF3'
+}
+
+function New-Glyph([int]$Code, [double]$Size, [string]$Color) {
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = [string][char]$Code
+    $t.FontFamily = Get-IconFont
+    $t.FontSize = $Size
+    $t.Foreground = New-Brush $Color
+    $t.HorizontalAlignment = 'Center'
+    $t.VerticalAlignment = 'Center'
+    return $t
+}
+
+function New-Tile([double]$Size, [string]$Bg) {
+    $b = New-Object System.Windows.Controls.Border
+    $b.Width = $Size; $b.Height = $Size
+    $b.CornerRadius = [System.Windows.CornerRadius]::new([Math]::Round($Size / 4.5))
+    $b.Background = New-Brush $Bg
+    $b.VerticalAlignment = 'Top'
+    return $b
+}
+
+function New-IconTile([int]$Code, [string]$Fg, [string]$Bg, [double]$Size = 38) {
+    $b = New-Tile $Size $Bg
+    $b.Child = New-Glyph $Code ([Math]::Round($Size * 0.47)) $Fg
+    return $b
+}
+
+function New-MonoTile([string]$Letters, [string]$Bg, [double]$Size = 38) {
+    # Inicial del programa sobre su color, para no descargar logotipos de internet.
+    $b = New-Tile $Size $Bg
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = $Letters
+    $t.FontWeight = [System.Windows.FontWeights]::Bold
+    $t.FontSize = [Math]::Round($Size * 0.36)
+    $t.Foreground = New-Brush '#FFFFFF'
+    $t.HorizontalAlignment = 'Center'
+    $t.VerticalAlignment = 'Center'
+    $b.Child = $t
+    return $b
+}
+
+function New-Chip([string]$Text, [string]$Fg, [string]$Bg) {
+    $b = New-Object System.Windows.Controls.Border
+    $b.CornerRadius = [System.Windows.CornerRadius]::new(4)
+    $b.Padding = [System.Windows.Thickness]::new(7, 2, 7, 2)
+    $b.Margin = [System.Windows.Thickness]::new(0, 0, 6, 4)
+    $b.Background = New-Brush $Bg
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = $Text
+    $t.FontSize = 11
+    $t.Foreground = New-Brush $Fg
+    $b.Child = $t
+    return $b
+}
+
+function New-Pill {
+    $b = New-Object System.Windows.Controls.Border
+    $b.CornerRadius = [System.Windows.CornerRadius]::new(10)
+    $b.Padding = [System.Windows.Thickness]::new(8, 2, 9, 3)
+    $b.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
+    $b.HorizontalAlignment = 'Left'
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Orientation = 'Horizontal'
+    $g = New-Glyph 0xE73E 10 $script:Colors.Ok
+    $g.Margin = [System.Windows.Thickness]::new(0, 1, 5, 0)
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.FontSize = 11.5
+    $t.FontWeight = [System.Windows.FontWeights]::SemiBold
+    [void]$sp.Children.Add($g)
+    [void]$sp.Children.Add($t)
+    $b.Child = $sp
+    $b.Visibility = 'Collapsed'
+    return $b
+}
+
+function Set-Pill($Pill, [string]$Kind, [string]$Text) {
+    $g = $Pill.Child.Children[0]
+    $t = $Pill.Child.Children[1]
+    switch ($Kind) {
+        'ok'    { $fg = $script:Colors.Ok;   $bg = $script:Colors.OkSoft;   $code = 0xE73E }
+        'warn'  { $fg = $script:Colors.Warn; $bg = $script:Colors.WarnSoft; $code = 0 }
+        'bad'   { $fg = $script:Colors.Bad;  $bg = $script:Colors.BadSoft;  $code = 0xE7BA }
+        default { $fg = $script:Colors.Off;  $bg = $script:Colors.OffSoft;  $code = 0 }
+    }
+    $t.Text = $Text
+    $t.Foreground = New-Brush $fg
+    $Pill.Background = New-Brush $bg
+    if ($code) { $g.Text = [string][char]$code; $g.Foreground = New-Brush $fg; $g.Visibility = 'Visible' }
+    else { $g.Visibility = 'Collapsed' }
+    $Pill.Visibility = 'Visible'
+}
+
+function New-SectionHeader([string]$Title, [string]$Note, [int]$Glyph = 0) {
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Margin = [System.Windows.Thickness]::new(0, 18, 0, 10)
+    $row = New-Object System.Windows.Controls.StackPanel
+    $row.Orientation = 'Horizontal'
+    if ($Glyph) {
+        $g = New-Glyph $Glyph 16 $script:Colors.Accent
+        $g.Margin = [System.Windows.Thickness]::new(0, 2, 10, 0)
+        [void]$row.Children.Add($g)
+    }
+    $h = New-Object System.Windows.Controls.TextBlock
+    $h.Text = $Title
+    $h.Style = Get-UiStyle 'SectionTitle'
+    $h.Margin = [System.Windows.Thickness]::new(0)
+    [void]$row.Children.Add($h)
+    [void]$sp.Children.Add($row)
+    if ($Note) {
+        $n = New-Object System.Windows.Controls.TextBlock
+        $n.Text = $Note
+        $n.Style = Get-UiStyle 'SectionNote'
+        $n.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
+        [void]$sp.Children.Add($n)
+    }
+    return $sp
+}
+
+function Set-CardSelected($Check) {
+    $card = $Check.Tag
+    if (-not $card) { return }
+    if ($Check.IsChecked) {
+        $card.BorderBrush = New-Brush $script:Colors.Accent
+        $card.Background = New-Brush $script:Colors.Selected
+    } else {
+        $card.BorderBrush = New-Brush $script:Colors.Line
+        $card.Background = New-Brush '#FFFFFF'
+    }
+}
+
+function New-OptionCard {
+    # Tarjeta de una opción: icono, título, explicación, etiquetas, estado y casilla. Toda la tarjeta
+    # se puede pulsar para marcarla.
+    param([string]$Title, [string]$Desc, $Tile, [object[]]$Chips = @(), [string]$Warning = '', [double]$Width = 340, [scriptblock]$OnChange = $null)
+    $card = New-Object System.Windows.Controls.Border
+    $card.Background = New-Brush '#FFFFFF'
+    $card.BorderBrush = New-Brush $script:Colors.Line
+    $card.BorderThickness = [System.Windows.Thickness]::new(1)
+    $card.CornerRadius = [System.Windows.CornerRadius]::new(8)
+    $card.Padding = [System.Windows.Thickness]::new(14, 13, 12, 13)
+    $card.Margin = [System.Windows.Thickness]::new(0, 0, 12, 12)
+    $card.Width = $Width
+    $card.Cursor = [System.Windows.Input.Cursors]::Hand
+
+    $g = New-Object System.Windows.Controls.Grid
+    foreach ($w in @('Auto', '*', 'Auto')) {
+        $cd = New-Object System.Windows.Controls.ColumnDefinition
+        if ($w -eq '*') { $cd.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star) } else { $cd.Width = [System.Windows.GridLength]::Auto }
+        [void]$g.ColumnDefinitions.Add($cd)
+    }
+    if ($Tile) {
+        $Tile.Margin = [System.Windows.Thickness]::new(0, 0, 12, 0)
+        [System.Windows.Controls.Grid]::SetColumn($Tile, 0)
+        [void]$g.Children.Add($Tile)
+    }
+
+    $sp = New-Object System.Windows.Controls.StackPanel
+    [System.Windows.Controls.Grid]::SetColumn($sp, 1)
+    $tt = New-Object System.Windows.Controls.TextBlock
+    $tt.Text = $Title
+    $tt.TextWrapping = 'Wrap'
+    $tt.FontSize = 13.5
+    $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $tt.Foreground = New-Brush $script:Colors.Ink
+    [void]$sp.Children.Add($tt)
+    if ($Desc) {
+        $d = New-Object System.Windows.Controls.TextBlock
+        $d.Text = $Desc
+        $d.TextWrapping = 'Wrap'
+        $d.FontSize = 12.5
+        $d.LineHeight = 18
+        $d.Foreground = New-Brush $script:Colors.Muted
+        $d.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
+        [void]$sp.Children.Add($d)
+    }
+    if (@($Chips).Count -gt 0) {
+        $wp = New-Object System.Windows.Controls.WrapPanel
+        $wp.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
+        foreach ($c in $Chips) { [void]$wp.Children.Add($c) }
+        [void]$sp.Children.Add($wp)
+    }
+    if ($Warning) {
+        $w = New-Object System.Windows.Controls.TextBlock
+        $w.Text = $Warning
+        $w.TextWrapping = 'Wrap'
+        $w.FontSize = 12
+        $w.Foreground = New-Brush $script:Colors.Bad
+        $w.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
+        [void]$sp.Children.Add($w)
+    }
+    $pill = New-Pill
+    [void]$sp.Children.Add($pill)
+    [void]$g.Children.Add($sp)
+
+    $cb = New-Object System.Windows.Controls.CheckBox
+    $cb.VerticalAlignment = 'Top'
+    $cb.Margin = [System.Windows.Thickness]::new(10, 1, 0, 0)
+    [System.Windows.Automation.AutomationProperties]::SetName($cb, $Title)
+    [System.Windows.Controls.Grid]::SetColumn($cb, 2)
+    [void]$g.Children.Add($cb)
+    $card.Child = $g
+
+    $cb.Tag = $card
+    $card.Tag = @{ Check = $cb; OnChange = $OnChange }
+    if ($OnChange) { $cb.Add_Click($OnChange) }
+    $cb.Add_Checked({ param($s, $e) Set-CardSelected $s })
+    $cb.Add_Unchecked({ param($s, $e) Set-CardSelected $s })
+    $cb.Add_IsEnabledChanged({ param($s, $e)
+        if ($s.IsEnabled) { $s.Tag.Cursor = [System.Windows.Input.Cursors]::Hand } else { $s.Tag.Cursor = [System.Windows.Input.Cursors]::Arrow }
+    })
+    $card.Add_MouseLeftButtonUp({ param($s, $e)
+        $c = $s.Tag.Check
+        if ($c.IsEnabled) {
+            $c.IsChecked = -not [bool]$c.IsChecked
+            if ($s.Tag.OnChange) { & $s.Tag.OnChange }
+        }
+    })
+    $card.Add_MouseEnter({ param($s, $e) if (-not $s.Tag.Check.IsChecked -and $s.Tag.Check.IsEnabled) { $s.BorderBrush = New-Brush $script:Colors.LineHover } })
+    $card.Add_MouseLeave({ param($s, $e) Set-CardSelected $s.Tag.Check })
+
+    return [pscustomobject]@{ Card = $card; Check = $cb; Pill = $pill; Tile = $Tile }
+}
+
+function ConvertTo-Sentence([string]$Text) {
+    if (-not $Text) { return $Text }
+    return $Text.Substring(0, 1).ToUpper() + $Text.Substring(1)
+}
+
+# Iconos de cada opción.
+$script:TweakGlyph = @{
+    gamemode = 0xE7FC; hags = 0xE950; vrr = 0xE7F4; windowed = 0xE8A7; gamedvr = 0xE7C8
+    power = 0xE945; mouse = 0xE962; sticky = 0xE765; hvci = 0xEA18
+    ads = 0xED1A; silent = 0xE896; lock = 0xE72E; adid = 0xE8EC; tailored = 0xE716; telemetry = 0xE9D9
+    activity = 0xE81C; bing = 0xE721; widgets = 0xE909; setup = 0xE713; recall = 0xE722; copilot = 0xE8F2
+}
+$script:BloatGlyph = @{
+    news = 0xE909; weather = 0xE706; bingsrch = 0xE721; gethelp = 0xE897; tips = 0xE946; solitaire = 0xE7FC
+    feedback = 0xE734; movies = 0xE8B2; office = 0xE8A5; skype = 0xE717; people = 0xE77B; maps = 0xE707
+    mixedr = 0xE890; '3d' = 0xE70F; cortana = 0xE720; oldw10 = 0xE81C; clipchamp = 0xE714; pad = 0xE895
+    devhome = 0xE943; king = 0xE7FC; todo = 0xE73E; teams = 0xE716; outlook = 0xE715; phone = 0xE8EA
+    copilot = 0xE8F2; family = 0xE80F; social = 0xE8BD; video = 0xE8B2; linkedin = 0xE77B
+}
+$script:CategoryGlyph = @{ nav = 0xE774; game = 0xE7FC; chat = 0xE8F2; hw = 0xE950; media = 0xE8D6; util = 0xE90F }
+# Inicial y color de cada programa del catálogo (se cambia por su icono real cuando está instalado).
+$script:AppMono = @{
+    'Google.Chrome' = @('C', '#1A73E8'); 'Mozilla.Firefox.es-ES' = @('F', '#E66000'); 'Brave.Brave' = @('B', '#E5492A')
+    'Opera.OperaGX' = @('GX', '#C5162E'); 'Vivaldi.Vivaldi' = @('V', '#D93A3A'); 'Valve.Steam' = @('S', '#1B2838')
+    'EpicGames.EpicGamesLauncher' = @('E', '#2F2F2F'); 'ElectronicArts.EADesktop' = @('EA', '#E8383D'); 'Ubisoft.Connect' = @('U', '#0067D6')
+    'Blizzard.BattleNet' = @('B', '#0074E0'); 'RockstarGames.Launcher' = @('R', '#C98A00'); 'GOG.Galaxy' = @('G', '#7B2D80')
+    'RiotGames.Valorant.EU' = @('V', '#E8424F'); 'RiotGames.LeagueOfLegends.EUW' = @('L', '#A8823A'); '9MV0B5HZVK9Z' = @('X', '#107C10')
+    'Playnite.Playnite' = @('P', '#5B3C9E'); 'Discord.Discord' = @('D', '#5865F2'); 'TeamSpeakSystems.TeamSpeakClient' = @('TS', '#2275B8')
+    'Telegram.TelegramDesktop' = @('T', '#1D93D2'); '9NKSQGP7F2NH' = @('W', '#1DA851'); 'REALiX.HWiNFO' = @('H', '#2D6DB5')
+    'Guru3D.Afterburner' = @('A', '#C0161D'); 'OBSProject.OBSStudio' = @('O', '#302E31'); 'CPUID.CPU-Z' = @('C', '#5A4A9E')
+    'TechPowerUp.GPU-Z' = @('G', '#3D7D3A'); 'CrystalDewWorld.CrystalDiskInfo' = @('CD', '#2F7EB0'); 'VideoLAN.VLC' = @('V', '#E77A00')
+    '9NCBCSZSJRSB' = @('S', '#1AA34A'); '7zip.7zip' = @('7', '#3A3A3A'); 'Bitwarden.Bitwarden' = @('B', '#175DDC')
+    'Malwarebytes.Malwarebytes' = @('M', '#0D3ECC'); 'Microsoft.PowerToys' = @('P', '#3B4A5A'); 'voidtools.Everything' = @('E', '#D9731A')
+    'Notepad++.Notepad++' = @('N+', '#4C8C2B')
+}
+
 function New-WrapLabel([string]$Text) {
     # Etiqueta de una casilla: con TextBlock el texto largo pasa a la línea siguiente en vez de cortarse.
     $tb = New-Object System.Windows.Controls.TextBlock
@@ -2053,66 +2516,115 @@ function Build-AppsPanel {
     $panel.Children.Clear()
     $script:AppChecks = @{}
     $script:AppStatus = @{}
+    $script:AppTiles = @{}
+    $first = $true
     foreach ($cat in $script:AppCategories) {
-        $h = New-Object System.Windows.Controls.TextBlock
-        $h.Text = $cat.Nombre
-        $h.FontSize = 16
-        $h.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $h.Foreground = New-Brush '#1F4E79'
-        $h.Margin = [System.Windows.Thickness]::new(0, 10, 0, 2)
-        [void]$panel.Children.Add($h)
-
-        $d = New-Object System.Windows.Controls.TextBlock
-        $d.Text = $cat.Desc
-        $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $d.Foreground = New-Brush '#555555'
-        $d.Margin = [System.Windows.Thickness]::new(0, 0, 0, 8)
-        [void]$panel.Children.Add($d)
-
+        $hdr = New-SectionHeader $cat.Nombre $cat.Desc $script:CategoryGlyph[$cat.Id]
+        if ($first) { $hdr.Margin = [System.Windows.Thickness]::new(0, 0, 0, 10); $first = $false }
+        [void]$panel.Children.Add($hdr)
         $wrap = New-Object System.Windows.Controls.WrapPanel
         foreach ($app in @($script:AppCatalog | Where-Object { $_.Cat -eq $cat.Id })) {
-            $card = New-Object System.Windows.Controls.Border
-            $card.Background = New-Brush '#FFFFFF'
-            $card.BorderBrush = New-Brush '#C9D3DD'
-            $card.BorderThickness = [System.Windows.Thickness]::new(1)
-            $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
-            $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
-            $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
-            $card.Width = 285
-
-            $sp = New-Object System.Windows.Controls.StackPanel
-            $cb = New-Object System.Windows.Controls.CheckBox
-            $cb.Content = New-WrapLabel $app.Nombre
-            $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
-            $cb.Tag = $app.Id
-            $cb.Add_Click({ Invoke-Safe { Update-AppCount } })
-            [void]$sp.Children.Add($cb)
-
-            $tb = New-Object System.Windows.Controls.TextBlock
-            $tb.Text = $app.Desc
-            $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
-            $tb.FontSize = 12
-            $tb.Foreground = New-Brush '#444444'
-            $tb.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
-            [void]$sp.Children.Add($tb)
-
-            $st = New-Object System.Windows.Controls.TextBlock
-            $st.Text = 'Ya instalado'
-            $st.FontSize = 12
-            $st.FontWeight = [System.Windows.FontWeights]::SemiBold
-            $st.Foreground = New-Brush '#2E7D32'
-            $st.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-            $st.Visibility = [System.Windows.Visibility]::Collapsed
-            [void]$sp.Children.Add($st)
-
-            $card.Child = $sp
-            [void]$wrap.Children.Add($card)
-            $script:AppChecks[$app.Id] = $cb
-            $script:AppStatus[$app.Id] = $st
+            $m = $script:AppMono[$app.Id]
+            if (-not $m) { $m = @($app.Nombre.Substring(0, 1), '#3B4A5A') }
+            $chips = @()
+            if ($app.Recomendado) { $chips += New-Chip 'Selección recomendada' $script:Colors.AccentInk $script:Colors.AccentSoft }
+            $c = New-OptionCard -Title $app.Nombre -Desc $app.Desc -Tile (New-MonoTile $m[0] $m[1]) -Chips $chips -Width 300 -OnChange { Invoke-Safe { Update-AppCount } }
+            [void]$wrap.Children.Add($c.Card)
+            $script:AppChecks[$app.Id] = $c.Check
+            $script:AppStatus[$app.Id] = $c.Pill
+            $script:AppTiles[$app.Id] = $c.Tile
         }
         [void]$panel.Children.Add($wrap)
     }
     Update-AppCount
+}
+
+function Get-ArpIconSource([string]$Raw) {
+    # DisplayIcon del registro: "C:\ruta\programa.exe",0  o  C:\ruta\icono.ico
+    if (-not $Raw) { return $null }
+    $p = $Raw.Trim()
+    if ($p -match '^"([^"]+)"') { $p = $Matches[1] } else { $p = ($p -split ',')[0] }
+    $p = [Environment]::ExpandEnvironmentVariables($p.Trim().Trim('"'))
+    if (-not $p -or -not (Test-FileQuiet $p)) { return $null }
+    try {
+        Add-Type -AssemblyName System.Drawing -ErrorAction Stop
+        $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($p)
+        if (-not $ico) { return $null }
+        $src = [System.Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon($ico.Handle, [System.Windows.Int32Rect]::Empty, [System.Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
+        $src.Freeze()
+        return $src
+    } catch { return $null }
+}
+
+function Get-AppxLogoSource([string]$Name) {
+    # Logotipo que trae el propio paquete de la Microsoft Store instalado.
+    try {
+        $loc = $script:LocalAppxPaths[$Name]
+        if (-not $loc) { return $null }
+        [xml]$m = [IO.File]::ReadAllText((Join-Path $loc 'AppxManifest.xml'))
+        $logo = "$($m.Package.Properties.Logo)"
+        if (-not $logo) { return $null }
+        $dir = Join-Path $loc ([IO.Path]::GetDirectoryName($logo))
+        $base = [IO.Path]::GetFileNameWithoutExtension($logo)
+        $f = Get-ChildItem -LiteralPath $dir -Filter ($base + '*.png') -ErrorAction Stop | Sort-Object Length -Descending | Select-Object -First 1
+        if (-not $f) { return $null }
+        $bi = New-Object System.Windows.Media.Imaging.BitmapImage
+        $bi.BeginInit()
+        $bi.UriSource = [Uri]$f.FullName
+        $bi.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bi.DecodePixelWidth = 48
+        $bi.EndInit()
+        $bi.Freeze()
+        return $bi
+    } catch { return $null }
+}
+
+function Get-AppIconImage($App) {
+    $d = $script:AppDetect[$App.Id]
+    if (-not $d) { return $null }
+    if ($d.Appx -and $null -ne $script:LocalAppx -and $script:LocalAppx.Contains($d.Appx)) {
+        $src = Get-AppxLogoSource $d.Appx
+        if ($src) { return $src }
+    }
+    if ($d.Arp) {
+        foreach ($e in $script:LocalArpEntries) {
+            if ($e.Icon -and $e.Name -match $d.Arp) {
+                $src = Get-ArpIconSource $e.Icon
+                if ($src) { return $src }
+            }
+        }
+    }
+    return $null
+}
+
+function Set-AppTileIcon($App) {
+    $tile = $script:AppTiles[$App.Id]
+    if (-not $tile -or $tile.Tag -eq 'icono') { return }
+    $src = Get-AppIconImage $App
+    if (-not $src) { return }
+    $img = New-Object System.Windows.Controls.Image
+    $img.Source = $src
+    $img.Width = 26; $img.Height = 26
+    [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($img, [System.Windows.Media.BitmapScalingMode]::HighQuality)
+    $tile.Background = New-Brush '#F2F5F7'
+    $tile.Child = $img
+    $tile.Tag = 'icono'
+}
+
+function Update-AppsInstalledView {
+    $n = 0
+    foreach ($a in $script:AppCatalog) {
+        if (Test-AppInstalled $a) {
+            $n++
+            Set-Pill $script:AppStatus[$a.Id] 'ok' 'Ya instalado'
+            $script:AppChecks[$a.Id].IsChecked = $false
+            Set-AppTileIcon $a
+        } else {
+            $script:AppStatus[$a.Id].Visibility = [System.Windows.Visibility]::Collapsed
+        }
+    }
+    Update-AppCount
+    return $n
 }
 
 function Get-SelectedApps {
@@ -2159,20 +2671,29 @@ $script:AppDetect = @{
     'Notepad++.Notepad++' = @{ Arp = '^Notepad\+\+' }
 }
 $script:LocalArpNames = @()
+$script:LocalArpEntries = @()
+$script:LocalAppxPaths = @{}
+$script:AppTiles = @{}
 $script:LocalAppx = $null
 
 function Update-LocalAppInventory {
     $names = New-Object 'System.Collections.Generic.List[string]'
+    $entries = New-Object 'System.Collections.Generic.List[object]'
     foreach ($k in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
                      'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
                      'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*')) {
         foreach ($e in @(Get-ItemProperty -Path $k -ErrorAction SilentlyContinue)) {
-            if ($e.DisplayName) { $names.Add(("$($e.DisplayName)").Trim()) }
+            if ($e.DisplayName) {
+                $names.Add(("$($e.DisplayName)").Trim())
+                $entries.Add([pscustomobject]@{ Name = ("$($e.DisplayName)").Trim(); Icon = "$($e.DisplayIcon)" })
+            }
         }
     }
     $script:LocalArpNames = $names.ToArray()
+    $script:LocalArpEntries = $entries.ToArray()
+    $script:LocalAppxPaths = @{}
     $script:LocalAppx = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    try { foreach ($a in @(Get-AppxPackage -ErrorAction Stop)) { [void]$script:LocalAppx.Add([string]$a.Name) } } catch { }
+    try { foreach ($a in @(Get-AppxPackage -ErrorAction Stop)) { [void]$script:LocalAppx.Add([string]$a.Name); if ($a.InstallLocation) { $script:LocalAppxPaths[[string]$a.Name] = [string]$a.InstallLocation } } } catch { }
 }
 
 function Test-AppInstalled($App) {
@@ -2210,17 +2731,7 @@ function Start-AppsCheck {
     Set-Busy 'Comprobando qué programas tienes instalados (puede tardar hasta un minuto)...'
     $script:InstalledApps = Get-InstalledAppIds $w
     Update-LocalAppInventory
-    $n = 0
-    foreach ($a in $script:AppCatalog) {
-        if (Test-AppInstalled $a) {
-            $n++
-            $script:AppStatus[$a.Id].Visibility = [System.Windows.Visibility]::Visible
-            $script:AppChecks[$a.Id].IsChecked = $false
-        } else {
-            $script:AppStatus[$a.Id].Visibility = [System.Windows.Visibility]::Collapsed
-        }
-    }
-    Update-AppCount
+    $n = Update-AppsInstalledView
     Clear-Busy "Programas: tienes instalados $n de los $($script:AppCatalog.Count) del catálogo."
 }
 
@@ -2466,25 +2977,59 @@ function Get-GamingChecks {
 }
 
 function Show-GamingChecks {
-    $tb = $script:UI.TxtGameChecks
-    $tb.Inlines.Clear()
+    $panel = $script:UI.PanelGameChecks
+    $panel.Children.Clear()
     $checks = @(Get-GamingChecks)
-    if ($checks.Count -eq 0) { $tb.Inlines.Add((New-Object System.Windows.Documents.Run 'No se ha podido leer la información del equipo.')); return }
-    $first = $true
+    if ($checks.Count -eq 0) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = 'No se ha podido leer la información del equipo.'
+        [void]$panel.Children.Add($tb)
+        return
+    }
+    $i = 0
     foreach ($c in $checks) {
-        if (-not $first) { $tb.Inlines.Add((New-Object System.Windows.Documents.LineBreak)); $tb.Inlines.Add((New-Object System.Windows.Documents.LineBreak)) }
-        $first = $false
-        $tag = New-Object System.Windows.Documents.Run
-        $tag.FontWeight = [System.Windows.FontWeights]::SemiBold
-        if ($c.Ok) { $tag.Text = 'Correcto · '; $tag.Foreground = New-Brush '#2E7D32' } else { $tag.Text = 'Mejorable · '; $tag.Foreground = New-Brush '#B26A00' }
-        $tb.Inlines.Add($tag)
-        $txt = New-Object System.Windows.Documents.Run ($c.Texto)
-        $txt.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $tb.Inlines.Add($txt)
-        $tb.Inlines.Add((New-Object System.Windows.Documents.LineBreak))
-        $adv = New-Object System.Windows.Documents.Run ($c.Consejo)
-        $adv.Foreground = New-Brush '#444444'
-        $tb.Inlines.Add($adv)
+        $code = 0xE946
+        if ($c.Texto -match '^Memoria') { $code = 0xE950 }
+        elseif ($c.Texto -match '^Gr') { $code = 0xE7FC }
+        elseif ($c.Texto -match '^Pantalla') { $code = 0xE7F4 }
+        elseif ($c.Texto -match '^Disco') { $code = 0xEDA2 }
+        if ($c.Ok) { $tile = New-IconTile $code $script:Colors.Ok $script:Colors.OkSoft 34 }
+        else { $tile = New-IconTile $code $script:Colors.Warn $script:Colors.WarnSoft 34 }
+
+        $g = New-Object System.Windows.Controls.Grid
+        foreach ($w in @('Auto', '*', 'Auto')) {
+            $cd = New-Object System.Windows.Controls.ColumnDefinition
+            if ($w -eq '*') { $cd.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star) } else { $cd.Width = [System.Windows.GridLength]::Auto }
+            [void]$g.ColumnDefinitions.Add($cd)
+        }
+        if ($i -gt 0) {
+            $g.Margin = [System.Windows.Thickness]::new(0, 12, 0, 0)
+        }
+        $tile.Margin = [System.Windows.Thickness]::new(0, 0, 12, 0)
+        [void]$g.Children.Add($tile)
+        $sp = New-Object System.Windows.Controls.StackPanel
+        [System.Windows.Controls.Grid]::SetColumn($sp, 1)
+        $t = New-Object System.Windows.Controls.TextBlock
+        $t.Text = $c.Texto
+        $t.TextWrapping = 'Wrap'
+        $t.FontWeight = [System.Windows.FontWeights]::SemiBold
+        [void]$sp.Children.Add($t)
+        $a = New-Object System.Windows.Controls.TextBlock
+        $a.Text = $c.Consejo
+        $a.TextWrapping = 'Wrap'
+        $a.FontSize = 12.5
+        $a.Foreground = New-Brush $script:Colors.Muted
+        $a.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
+        [void]$sp.Children.Add($a)
+        [void]$g.Children.Add($sp)
+        $pill = New-Pill
+        $pill.Margin = [System.Windows.Thickness]::new(12, 2, 0, 0)
+        $pill.VerticalAlignment = 'Top'
+        if ($c.Ok) { Set-Pill $pill 'ok' 'Correcto' } else { Set-Pill $pill 'warn' 'Mejorable' }
+        [System.Windows.Controls.Grid]::SetColumn($pill, 2)
+        [void]$g.Children.Add($pill)
+        [void]$panel.Children.Add($g)
+        $i++
     }
 }
 
@@ -2497,66 +3042,7 @@ function Build-GamePanel {
     foreach ($t in $script:GameTweaks) {
         if ($t.Id -eq 'power' -and $script:IsLaptop) { $t.Recomendado = $false; $t.Aviso = 'Este equipo es un portátil: con este plan gastará bastante más batería.' }
     }
-    $wrap = New-Object System.Windows.Controls.WrapPanel
-    foreach ($t in $script:GameTweaks) {
-        $card = New-Object System.Windows.Controls.Border
-        $card.Background = New-Brush '#FFFFFF'
-        $card.BorderBrush = New-Brush '#C9D3DD'
-        $card.BorderThickness = [System.Windows.Thickness]::new(1)
-        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
-        $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
-        $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
-        $card.Width = 340
-        $sp = New-Object System.Windows.Controls.StackPanel
-
-        $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = New-WrapLabel $t.Nombre
-        $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $cb.Tag = $t.Id
-        $cb.Add_Click({ Invoke-Safe { Update-GameCount } })
-        [void]$sp.Children.Add($cb)
-
-        $d = New-Object System.Windows.Controls.TextBlock
-        $d.Text = $t.Desc
-        $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $d.FontSize = 12
-        $d.Foreground = New-Brush '#444444'
-        $d.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
-        [void]$sp.Children.Add($d)
-
-        $meta = 'Mejora: ' + $t.Impacto
-        if ($t.Reinicio) { $meta += ' · ' + $t.Reinicio }
-        if ($t.Recomendado) { $meta += ' · Recomendado' }
-        $m = New-Object System.Windows.Controls.TextBlock
-        $m.Text = $meta
-        $m.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $m.FontSize = 11
-        $m.Foreground = New-Brush '#1F4E79'
-        $m.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-        [void]$sp.Children.Add($m)
-
-        if ($t.Aviso) {
-            $w = New-Object System.Windows.Controls.TextBlock
-            $w.Text = 'Atención: ' + $t.Aviso
-            $w.TextWrapping = [System.Windows.TextWrapping]::Wrap
-            $w.FontSize = 12
-            $w.Foreground = New-Brush '#A4262C'
-            $w.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-            [void]$sp.Children.Add($w)
-        }
-
-        $st = New-Object System.Windows.Controls.TextBlock
-        $st.FontSize = 12
-        $st.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $st.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-        [void]$sp.Children.Add($st)
-
-        $card.Child = $sp
-        [void]$wrap.Children.Add($card)
-        $script:GameChecks[$t.Id] = $cb
-        $script:GameStatus[$t.Id] = $st
-    }
-    [void]$panel.Children.Add($wrap)
+    [void]$panel.Children.Add((New-TweakCards $script:GameTweaks $script:GameChecks $script:GameStatus { Invoke-Safe { Update-GameCount } } 'Mejora: ' $script:Colors.AccentInk $script:Colors.AccentSoft))
 }
 
 function Get-TweakState($Tweak) {
@@ -2567,24 +3053,7 @@ function Get-TweakState($Tweak) {
 }
 
 function Update-GameStatus {
-    foreach ($t in $script:GameTweaks) {
-        $s = Get-TweakState $t
-        $cb = $script:GameChecks[$t.Id]
-        $st = $script:GameStatus[$t.Id]
-        if (-not $s.Disponible) {
-            $st.Text = 'No disponible en tu versión de Windows'
-            $st.Foreground = New-Brush '#888888'
-            $cb.IsChecked = $false; $cb.IsEnabled = $false
-        } elseif ($s.Activo) {
-            $st.Text = 'Ya aplicado'
-            $st.Foreground = New-Brush '#2E7D32'
-            $cb.IsChecked = $false; $cb.IsEnabled = $false
-        } else {
-            $st.Text = 'Sin aplicar'
-            $st.Foreground = New-Brush '#B26A00'
-            $cb.IsEnabled = $true
-        }
-    }
+    Update-TweakCards $script:GameTweaks $script:GameChecks $script:GameStatus 'Ya aplicado'
     Update-GameCount
 }
 
@@ -2800,68 +3269,23 @@ $script:PrivTweaks = @(
 )
 
 # --- Tarjetas de ajustes ---
-function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Status, [scriptblock]$OnClick, [string]$MetaLabel) {
+function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Status, [scriptblock]$OnClick, [string]$MetaLabel, [string]$TileFg, [string]$TileBg) {
     $wrap = New-Object System.Windows.Controls.WrapPanel
     foreach ($t in $Tweaks) {
-        $card = New-Object System.Windows.Controls.Border
-        $card.Background = New-Brush '#FFFFFF'
-        $card.BorderBrush = New-Brush '#C9D3DD'
-        $card.BorderThickness = [System.Windows.Thickness]::new(1)
-        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
-        $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
-        $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
-        $card.Width = 340
-        $sp = New-Object System.Windows.Controls.StackPanel
-
-        $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = New-WrapLabel $t.Nombre
-        $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $cb.Tag = $t.Id
-        $cb.Add_Click($OnClick)
-        [void]$sp.Children.Add($cb)
-
-        $d = New-Object System.Windows.Controls.TextBlock
-        $d.Text = $t.Desc
-        $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $d.FontSize = 12
-        $d.Foreground = New-Brush '#444444'
-        $d.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
-        [void]$sp.Children.Add($d)
-
-        $meta = ''
-        if ($t.Impacto) { $meta = $MetaLabel + $t.Impacto }
-        if ($t.Reinicio) { if ($meta) { $meta += ' · ' }; $meta += $t.Reinicio }
-        if ($t.Recomendado) { if ($meta) { $meta += ' · ' }; $meta += 'Recomendado' }
-        if ($meta) {
-            $m = New-Object System.Windows.Controls.TextBlock
-            $m.Text = $meta
-            $m.TextWrapping = [System.Windows.TextWrapping]::Wrap
-            $m.FontSize = 11
-            $m.Foreground = New-Brush '#1F4E79'
-            $m.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-            [void]$sp.Children.Add($m)
-        }
-
-        if ($t.Aviso) {
-            $w = New-Object System.Windows.Controls.TextBlock
-            $w.Text = 'Atención: ' + $t.Aviso
-            $w.TextWrapping = [System.Windows.TextWrapping]::Wrap
-            $w.FontSize = 12
-            $w.Foreground = New-Brush '#A4262C'
-            $w.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-            [void]$sp.Children.Add($w)
-        }
-
-        $st = New-Object System.Windows.Controls.TextBlock
-        $st.FontSize = 12
-        $st.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $st.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-        [void]$sp.Children.Add($st)
-
-        $card.Child = $sp
-        [void]$wrap.Children.Add($card)
-        $Checks[$t.Id] = $cb
-        $Status[$t.Id] = $st
+        $chips = @()
+        if ($t.Impacto) { $chips += New-Chip ($MetaLabel + $t.Impacto) $script:Colors.Muted $script:Colors.OffSoft }
+        if ($t.Reinicio) { $chips += New-Chip (ConvertTo-Sentence $t.Reinicio) $script:Colors.Muted $script:Colors.OffSoft }
+        if ($t.Recomendado) { $chips += New-Chip 'Recomendado' $script:Colors.AccentInk $script:Colors.AccentSoft }
+        $fg = $TileFg; $bg = $TileBg
+        if ($t.Aviso) { $fg = $script:Colors.Bad; $bg = $script:Colors.BadSoft }
+        $code = $script:TweakGlyph[$t.Id]
+        if (-not $code) { $code = 0xE713 }
+        $warn = ''
+        if ($t.Aviso) { $warn = 'Atención: ' + $t.Aviso }
+        $c = New-OptionCard -Title $t.Nombre -Desc $t.Desc -Tile (New-IconTile $code $fg $bg) -Chips $chips -Warning $warn -Width 360 -OnChange $OnClick
+        [void]$wrap.Children.Add($c.Card)
+        $Checks[$t.Id] = $c.Check
+        $Status[$t.Id] = $c.Pill
     }
     return $wrap
 }
@@ -2870,18 +3294,15 @@ function Update-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$St
     foreach ($t in $Tweaks) {
         $s = Get-TweakState $t
         $cb = $Checks[$t.Id]
-        $st = $Status[$t.Id]
+        $pill = $Status[$t.Id]
         if (-not $s.Disponible) {
-            $st.Text = 'No disponible en tu versión de Windows'
-            $st.Foreground = New-Brush '#888888'
+            Set-Pill $pill 'off' 'No disponible en tu versión de Windows'
             $cb.IsChecked = $false; $cb.IsEnabled = $false
         } elseif ($s.Activo) {
-            $st.Text = $ActiveText
-            $st.Foreground = New-Brush '#2E7D32'
+            Set-Pill $pill 'ok' $ActiveText
             $cb.IsChecked = $false; $cb.IsEnabled = $false
         } else {
-            $st.Text = 'Sin aplicar'
-            $st.Foreground = New-Brush '#B26A00'
+            Set-Pill $pill 'warn' 'Sin aplicar'
             $cb.IsEnabled = $true
         }
     }
@@ -2908,48 +3329,30 @@ function Build-BloatPanel {
     $script:BloatFound = @{}
     $items = @(Get-InstalledBloat)
     if ($items.Count -eq 0) {
+        $row = New-Object System.Windows.Controls.StackPanel
+        $row.Orientation = 'Horizontal'
+        $row.Margin = [System.Windows.Thickness]::new(0, 0, 0, 10)
+        $g = New-IconTile 0xE73E $script:Colors.Ok $script:Colors.OkSoft 30
+        $g.Margin = [System.Windows.Thickness]::new(0, 0, 10, 0)
+        [void]$row.Children.Add($g)
         $tb = New-Object System.Windows.Controls.TextBlock
-        $tb.Text = 'No queda ninguna app preinstalada de la lista. Todo limpio.'
-        $tb.Foreground = New-Brush '#2E7D32'
+        $tb.Text = 'No queda ninguna app preinstalada de la lista.'
+        $tb.VerticalAlignment = 'Center'
         $tb.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $tb.Margin = [System.Windows.Thickness]::new(0, 0, 0, 10)
-        [void]$panel.Children.Add($tb)
+        [void]$row.Children.Add($tb)
+        [void]$panel.Children.Add($row)
         return
     }
     $wrap = New-Object System.Windows.Controls.WrapPanel
     foreach ($it in $items) {
         $b = $it.Def
-        $card = New-Object System.Windows.Controls.Border
-        $card.Background = New-Brush '#FFFFFF'
-        $card.BorderBrush = New-Brush '#C9D3DD'
-        $card.BorderThickness = [System.Windows.Thickness]::new(1)
-        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
-        $card.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
-        $card.Margin = [System.Windows.Thickness]::new(0, 0, 10, 10)
-        $card.Width = 285
-        $sp = New-Object System.Windows.Controls.StackPanel
-        $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = New-WrapLabel $b.Nombre
-        $cb.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $cb.Tag = $b.Id
-        $cb.Add_Click({ Invoke-Safe { Update-CleanCount } })
-        [void]$sp.Children.Add($cb)
-        $tb = New-Object System.Windows.Controls.TextBlock
-        $tb.Text = $b.Desc
-        $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $tb.FontSize = 12
-        $tb.Foreground = New-Brush '#444444'
-        $tb.Margin = [System.Windows.Thickness]::new(20, 3, 0, 0)
-        [void]$sp.Children.Add($tb)
-        $m = New-Object System.Windows.Controls.TextBlock
-        if ($b.Recomendado) { $m.Text = 'Recomendado quitarla' } else { $m.Text = 'Quítala solo si no la usas' }
-        $m.FontSize = 11
-        $m.Foreground = New-Brush '#1F4E79'
-        $m.Margin = [System.Windows.Thickness]::new(20, 4, 0, 0)
-        [void]$sp.Children.Add($m)
-        $card.Child = $sp
-        [void]$wrap.Children.Add($card)
-        $script:BloatChecks[$b.Id] = $cb
+        if ($b.Recomendado) { $chip = New-Chip 'Recomendado quitarla' $script:Colors.AccentInk $script:Colors.AccentSoft }
+        else { $chip = New-Chip 'Quítala solo si no la usas' $script:Colors.Muted $script:Colors.OffSoft }
+        $code = $script:BloatGlyph[$b.Id]
+        if (-not $code) { $code = 0xE71D }
+        $c = New-OptionCard -Title $b.Nombre -Desc $b.Desc -Tile (New-IconTile $code $script:Colors.TileInk $script:Colors.TileSoft) -Chips @($chip) -Width 300 -OnChange { Invoke-Safe { Update-CleanCount } }
+        [void]$wrap.Children.Add($c.Card)
+        $script:BloatChecks[$b.Id] = $c.Check
         $script:BloatFound[$b.Id] = $it
     }
     [void]$panel.Children.Add($wrap)
@@ -3059,7 +3462,7 @@ function Build-PrivPanel {
     $panel.Children.Clear()
     $script:PrivChecks = @{}
     $script:PrivStatus = @{}
-    [void]$panel.Children.Add((New-TweakCards $script:PrivTweaks $script:PrivChecks $script:PrivStatus { Invoke-Safe { Update-CleanCount } } ''))
+    [void]$panel.Children.Add((New-TweakCards $script:PrivTweaks $script:PrivChecks $script:PrivStatus { Invoke-Safe { Update-CleanCount } } '' $script:Colors.TileInk $script:Colors.TileSoft))
 }
 
 function Update-CleanStatus {
@@ -3211,8 +3614,7 @@ function Start-RigWarden {
     }
 
     $window.Title = "$AppName $AppVersion"
-    $script:UI.TxtTitle.Text = $AppName
-    $script:UI.TxtSubtitle.Text = 'Vigila lo que se ejecuta en tu PC, entiende qué es y decide tú. Todo se puede deshacer.'
+    $window.Tag = "Versión $AppVersion"
     $intro = Get-IntroTexts
     $script:UI.TxtAutoIntro.Text = $intro.Auto
     $script:UI.TxtProcIntro.Text = $intro.Proc
@@ -3273,6 +3675,7 @@ function Start-RigWarden {
 
     # Programas
     Build-AppsPanel
+    Invoke-Safe { Update-LocalAppInventory; [void](Update-AppsInstalledView) }
     $script:UI.BtnAppsInstall.Add_Click({ Invoke-Safe { Start-AppsInstall } })
     $script:UI.BtnAppsRecommended.Add_Click({ Invoke-Safe { Select-RecommendedApps } })
     $script:UI.BtnAppsClear.Add_Click({ Invoke-Safe { Clear-AppSelection } })

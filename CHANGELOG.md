@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.5.0 · 19/12/2026
+
+Interfaz rediseñada:
+
+- **Barra lateral** con el escudo de RigWarden, el número de versión y cada sección con su icono, en lugar de las pestañas de arriba. Cada sección empieza con su título.
+- **Tarjetas nuevas** en Limpieza, Gaming y Programas: cada opción tiene su icono, la casilla a la derecha y se marca pulsando en cualquier parte de la tarjeta. Las seleccionadas se resaltan.
+- El estado ("Ya aplicado", "Sin aplicar", "Ya instalado") y las etiquetas ("Recomendado", "Requiere reiniciar"...) se muestran como distintivos de color.
+- **Programas:** cada programa tiene su inicial con su color; los que ya tienes instalados muestran su **icono real**, sacado del propio programa (no se descarga nada de internet). Se detectan al abrir RigWarden, sin tener que pulsar "Comprobar".
+- **Gaming > Estado del equipo:** cada comprobación (RAM, gráfica, pantalla, disco) con su icono y un distintivo "Correcto" o "Mejorable".
+- Botones, casillas, tablas y colores nuevos, con un color de acento verde azulado y foco visible al usar el teclado.
+
 ## 0.4.1 · 19/12/2026
 
 - Los títulos largos de las tarjetas (Limpieza, Gaming y Programas) ya no se cortan: pasan a la línea siguiente.
