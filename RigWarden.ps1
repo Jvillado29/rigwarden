@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.5.3'
+$AppVersion = '0.5.4'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -88,8 +88,13 @@ function Initialize-DataDir {
 
 function Add-FlatItems($Item, $Out) {
     if ($null -eq $Item) { return }
-    if ($Item -is [System.Array]) { foreach ($x in $Item) { Add-FlatItems $x $Out } }
-    else { $Out.Add($Item) }
+    if ($Item -is [System.Array]) { foreach ($x in $Item) { Add-FlatItems $x $Out }; return }
+    # PowerShell 5.1 guarda las listas anidadas como {"value": [...], "Count": N}: se abre el envoltorio.
+    if ($Item -is [System.Management.Automation.PSCustomObject]) {
+        $names = @($Item.PSObject.Properties | ForEach-Object { $_.Name })
+        if ($names -contains 'value' -and $names -notcontains 'Id') { Add-FlatItems $Item.value $Out; return }
+    }
+    $Out.Add($Item)
 }
 
 function Read-JsonList([string]$Path) {
@@ -3748,8 +3753,9 @@ function Update-UndoGrid {
     $t = New-Table @('Id', 'Fecha', 'Modulo', 'Descripcion', 'Estado')
     $script:UndoList = @(Read-JsonList $script:LogFile)
     $script:UndoById = @{}
+    $script:UndoList = @($script:UndoList | Where-Object { $_.Id })
     foreach ($c in $script:UndoList) {
-        $script:UndoById[$c.Id] = $c
+        $script:UndoById[[string]$c.Id] = $c
         $estado = 'Aplicado'
         if ($c.Deshecho) { $estado = 'Deshecho' }
         elseif ($c.Tipo -eq 'Info') { $estado = 'Informativo' }

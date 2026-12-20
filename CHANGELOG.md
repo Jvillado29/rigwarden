@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.5.4 · 21/12/2026
+
+- **Corregido:** al abrir RigWarden podía salir el error "el índice de la matriz está elevado a NULL". Venía de los registros de cambios que el fallo de la 0.5.3 había dejado mal guardados; ahora se reparan del todo.
+
 ## 0.5.3 · 21/12/2026
 
 - **Corregido:** en el PowerShell que trae Windows (5.1), el registro de cambios se leía mal y la pestaña **Deshacer** no mostraba los cambios. Ahora se leen bien, y los registros que quedaron mal guardados se reparan solos.
