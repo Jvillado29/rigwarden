@@ -14,8 +14,31 @@ jobs:
     name: Windows PowerShell 5.1
     runs-on: windows-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+
       - name: Ejecutar las pruebas
+        id: pruebas
         shell: powershell
+        env:
+          RIGWARDEN_RESULT: ${{ runner.temp }}\resultado.txt
         run: .\tests\Pruebas.ps1
+
+      # Guarda el resultado en la rama "resultados-pruebas" para poder consultarlo con git.
+      - name: Guardar el resultado
+        if: always() && github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $res = Join-Path $env:RUNNER_TEMP 'resultado.txt'
+          $head = "Commit: ${{ github.sha }}`nResultado: ${{ steps.pruebas.outcome }}`nFecha: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC`n`n"
+          $body = if (Test-Path $res) { Get-Content $res -Raw } else { '(no se generó el registro)' }
+          git config user.name 'RigWarden'
+          git config user.email 'rigwarden@users.noreply.github.com'
+          git checkout --orphan resultados-pruebas
+          git rm -rf --cached . | Out-Null
+          Set-Content -Path resultado.txt -Value ($head + $body) -Encoding utf8
+          git add resultado.txt
+          git commit -m "Pruebas de ${{ github.sha }}: ${{ steps.pruebas.outcome }}"
+          git push -f origin resultados-pruebas

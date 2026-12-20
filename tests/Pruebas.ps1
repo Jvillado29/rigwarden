@@ -5,6 +5,7 @@
 # ajustes de Gaming y Limpieza y la construcción de la ventana.
 
 $ErrorActionPreference = 'Continue'
+if ($env:RIGWARDEN_RESULT) { Start-Transcript -LiteralPath $env:RIGWARDEN_RESULT -Force | Out-Null }
 $script:Total = 0
 $script:Fallos = New-Object 'System.Collections.Generic.List[string]'
 
@@ -28,7 +29,7 @@ $env:RIGWARDEN_TEST = '1'
 $loaded = $true
 try { . ([scriptblock]::Create($code)) } catch { $loaded = $false; Write-Host $_ -ForegroundColor Red }
 Test-That $loaded 'El script se carga sin errores de sintaxis'
-if (-not $loaded) { exit 1 }
+if (-not $loaded) { if ($env:RIGWARDEN_RESULT) { Stop-Transcript | Out-Null }; exit 1 }
 Test-That ($PSVersionTable.PSVersion.Major -eq 5) 'Se prueba con Windows PowerShell 5.1'
 
 $tmp = Join-Path $env:TEMP ('rigwarden-pruebas-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -174,8 +175,10 @@ Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ''
 if ($script:Fallos.Count -eq 0) {
     Write-Host "Todo correcto: $($script:Total) comprobaciones." -ForegroundColor Green
+    if ($env:RIGWARDEN_RESULT) { Stop-Transcript | Out-Null }
     exit 0
 }
 Write-Host "$($script:Fallos.Count) de $($script:Total) comprobaciones han fallado:" -ForegroundColor Red
 $script:Fallos | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+if ($env:RIGWARDEN_RESULT) { Stop-Transcript | Out-Null }
 exit 1
