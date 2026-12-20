@@ -3,10 +3,11 @@
 </p>
 
 <p align="center">
-  <img alt="Versión" src="https://img.shields.io/badge/versión-0.5.4-27D3A2">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-0.5.5-27D3A2">
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
+  <a href="https://github.com/Jvillado29/rigwarden/actions/workflows/pruebas.yml"><img alt="Pruebas" src="https://github.com/Jvillado29/rigwarden/actions/workflows/pruebas.yml/badge.svg"></a>
 </p>
 
 **RigWarden** es el guardián de tu PC: una herramienta gratuita para Windows que te enseña **todo lo que se pone en marcha en tu PC**, te explica en lenguaje sencillo **qué es cada cosa y por qué podría ser peligrosa**, y te deja decidir qué mantener, qué desactivar y qué eliminar. Todo lo que cambies se puede deshacer.
