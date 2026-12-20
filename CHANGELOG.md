@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.5.3 · 21/12/2026
+
+- **Corregido:** en el PowerShell que trae Windows (5.1), el registro de cambios se leía mal y la pestaña **Deshacer** no mostraba los cambios. Ahora se leen bien, y los registros que quedaron mal guardados se reparan solos.
+- **Deshacer desde la tarjeta:** en Gaming y Limpieza, los ajustes que ha activado RigWarden muestran "Aplicado por RigWarden" y un botón **Deshacer** que devuelve solo ese ajuste a como estaba. Los que ya venían así de antes no lo muestran.
+- **Plan de energía:** en los Ryzen 9 X3D de doble chip (7900X3D, 7950X3D, 9900X3D, 9950X3D) ya no se recomienda el plan de Alto rendimiento: AMD recomienda Equilibrado para que Windows mande los juegos al chip con caché 3D.
+
 ## 0.5.2 · 19/12/2026
 
 - **Programas:** Everything, GPU-Z y HWiNFO muestran su icono oficial.

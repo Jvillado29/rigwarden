@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.5.2'
+$AppVersion = '0.5.3'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -86,12 +86,23 @@ function Initialize-DataDir {
     }
 }
 
+function Add-FlatItems($Item, $Out) {
+    if ($null -eq $Item) { return }
+    if ($Item -is [System.Array]) { foreach ($x in $Item) { Add-FlatItems $x $Out } }
+    else { $Out.Add($Item) }
+}
+
 function Read-JsonList([string]$Path) {
+    # En Windows PowerShell 5.1, ConvertFrom-Json devuelve una lista JSON como un único objeto. Se lee en
+    # una variable y se aplana; así también se arreglan los registros que se guardaron anidados.
     if (-not (Test-Path -LiteralPath $Path)) { return @() }
     try {
         $raw = [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8)
         if ([string]::IsNullOrWhiteSpace($raw)) { return @() }
-        return @($raw | ConvertFrom-Json)
+        $obj = ConvertFrom-Json -InputObject $raw
+        $out = New-Object 'System.Collections.Generic.List[object]'
+        Add-FlatItems $obj $out
+        return $out.ToArray()
     } catch { return @() }
 }
 
@@ -135,6 +146,7 @@ function Add-ChangeLog([string]$Modulo, [string]$Descripcion, [string]$Tipo, $Da
         Tipo        = $Tipo
         Datos       = $Datos
         Deshecho    = $false
+        Ajuste      = $script:CurrentTweak
     }
     $log += $entry
     Save-JsonList $script:LogFile $log
@@ -183,6 +195,7 @@ function Remove-RegValueLogged([string]$Modulo, [string]$Descripcion, [string]$K
     Add-ChangeLog $Modulo $Descripcion 'RegValor' @{ Key = $KeyPath; Name = $Name; Backup = $bk }
 }
 
+$script:CurrentTweak = $null
 $script:ReversibleTypes = @('AppxEliminada','PlanEnergia','RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
 
 function Undo-Change($Change) {
@@ -2435,7 +2448,18 @@ function New-OptionCard {
         [void]$sp.Children.Add($w)
     }
     $pill = New-Pill
-    [void]$sp.Children.Add($pill)
+    $act = New-Object System.Windows.Controls.Button
+    $act.Content = 'Deshacer'
+    $act.FontSize = 11.5
+    $act.Padding = [System.Windows.Thickness]::new(9, 1, 9, 2)
+    $act.Margin = [System.Windows.Thickness]::new(8, 6, 0, 0)
+    $act.VerticalAlignment = 'Center'
+    $act.Visibility = 'Collapsed'
+    $act.ToolTip = 'Devuelve este ajuste a como estaba antes de que RigWarden lo cambiara.'
+    $row = New-Object System.Windows.Controls.WrapPanel
+    [void]$row.Children.Add($pill)
+    [void]$row.Children.Add($act)
+    [void]$sp.Children.Add($row)
     [void]$g.Children.Add($sp)
 
     $cb = New-Object System.Windows.Controls.CheckBox
@@ -2464,7 +2488,7 @@ function New-OptionCard {
     $card.Add_MouseEnter({ param($s, $e) if (-not $s.Tag.Check.IsChecked -and $s.Tag.Check.IsEnabled) { $s.BorderBrush = New-Brush $script:Colors.LineHover } })
     $card.Add_MouseLeave({ param($s, $e) Set-CardSelected $s.Tag.Check })
 
-    return [pscustomobject]@{ Card = $card; Check = $cb; Pill = $pill; Tile = $Tile }
+    return [pscustomobject]@{ Card = $card; Check = $cb; Pill = $pill; Tile = $Tile; Action = $act }
 }
 
 function ConvertTo-Sentence([string]$Text) {
@@ -2766,6 +2790,7 @@ $script:AppDetect = @{
     'Notepad++.Notepad++' = @{ Arp = '^Notepad\+\+' }
 }
 $script:LocalArpNames = @()
+$script:TweakActions = @{}
 $script:LocalArpEntries = @()
 $script:LocalAppxPaths = @{}
 $script:AppTiles = @{}
@@ -2869,6 +2894,7 @@ $script:DxKey         = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 $script:HvciKey       = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
 $script:PowerPlanFile = Join-Path $script:DataDir 'plan-energia.txt'
 $script:IsLaptop      = $false
+$script:CpuName       = ''
 $script:GameChecks    = @{}
 $script:GameStatus    = @{}
 
@@ -3130,14 +3156,19 @@ function Show-GamingChecks {
 
 function Build-GamePanel {
     try { $script:IsLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop) } catch { $script:IsLaptop = $false }
+    try { $script:CpuName = "$((Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1).Name)" } catch { $script:CpuName = '' }
     $panel = $script:UI.PanelGame
     $panel.Children.Clear()
     $script:GameChecks = @{}
     $script:GameStatus = @{}
     foreach ($t in $script:GameTweaks) {
         if ($t.Id -eq 'power' -and $script:IsLaptop) { $t.Recomendado = $false; $t.Aviso = 'Este equipo es un portátil: con este plan gastará bastante más batería.' }
+        if ($t.Id -eq 'power' -and $script:CpuName -match 'Ryzen 9 \d{4}X3D') {
+            $t.Recomendado = $false
+            $t.Aviso = "Tu procesador ($($script:CpuName.Trim())) tiene dos chips y solo uno con la caché 3D. AMD recomienda el plan Equilibrado: con Alto rendimiento Windows deja de mandar los juegos al chip con caché y puede haber tirones y bajadas de FPS."
+        }
     }
-    [void]$panel.Children.Add((New-TweakCards $script:GameTweaks $script:GameChecks $script:GameStatus { Invoke-Safe { Update-GameCount } } 'Mejora: ' $script:Colors.AccentInk $script:Colors.AccentSoft))
+    [void]$panel.Children.Add((New-TweakCards $script:GameTweaks $script:GameChecks $script:GameStatus { Invoke-Safe { Update-GameCount } } 'Mejora: ' $script:Colors.AccentInk $script:Colors.AccentSoft { Invoke-Safe { Update-GameStatus } }))
 }
 
 function Get-TweakState($Tweak) {
@@ -3192,7 +3223,8 @@ function Invoke-GameTweaks([object[]]$Tweaks, [string]$Intro) {
     $ok = @(); $fail = @(); $restart = @(); $logoff = @()
     foreach ($t in $Tweaks) {
         try {
-            & $t.Apply
+            $script:CurrentTweak = $t.Id
+            try { & $t.Apply } finally { $script:CurrentTweak = $null }
             $ok += $t.Nombre
             if ($t.Reinicio -like '*reiniciar*') { $restart += $t.Nombre }
             elseif ($t.Reinicio -like '*sesión*') { $logoff += $t.Nombre }
@@ -3364,7 +3396,76 @@ $script:PrivTweaks = @(
 )
 
 # --- Tarjetas de ajustes ---
-function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Status, [scriptblock]$OnClick, [string]$MetaLabel, [string]$TileFg, [string]$TileBg) {
+# --- Deshacer un ajuste desde su tarjeta ---
+$script:TweakDxName = @{ vrr = 'VRROptimizeEnable'; windowed = 'SwapEffectUpgradeEnable' }
+
+function Get-TweakDescriptions($Tweak) {
+    # Textos con los que el ajuste apunta sus cambios (para reconocer los cambios de versiones anteriores).
+    $txt = $Tweak.Apply.ToString()
+    $list = @()
+    foreach ($m in [regex]::Matches($txt, "Set-RegValueLogged\s+'[^']*'\s+'([^']+)'")) { $list += $m.Groups[1].Value }
+    foreach ($m in [regex]::Matches($txt, "Set-DxSetting\s+'[^']*'\s+'[^']*'\s+'([^']+)'")) { $list += $m.Groups[1].Value }
+    foreach ($m in [regex]::Matches($txt, "Set-RegValuesLogged\s+'([^']+)'")) { $list += ($m.Groups[1].Value + ' (') }
+    return $list
+}
+
+function Get-TweakChanges($Tweak) {
+    # Cambios de este ajuste hechos por RigWarden y todavía sin deshacer, del más reciente al más antiguo.
+    $descs = Get-TweakDescriptions $Tweak
+    $found = @()
+    $i = 0
+    foreach ($c in @(Read-JsonList $script:LogFile)) {
+        $i++
+        if ($c.Deshecho -or ($script:ReversibleTypes -notcontains $c.Tipo)) { continue }
+        $mine = $false
+        if ($c.Ajuste) { $mine = ($c.Ajuste -eq $Tweak.Id) }
+        elseif ($Tweak.Id -eq 'power' -and $c.Tipo -eq 'PlanEnergia') { $mine = $true }
+        else {
+            foreach ($d in $descs) {
+                if ($d.EndsWith(' (')) { if ("$($c.Descripcion)".StartsWith($d)) { $mine = $true } }
+                elseif ($c.Descripcion -eq $d) { $mine = $true }
+            }
+        }
+        if ($mine) { $found += [pscustomobject]@{ Orden = $i; Cambio = $c } }
+    }
+    return @($found | Sort-Object Orden -Descending | ForEach-Object { $_.Cambio })
+}
+
+function Undo-TweakChange($Tweak, $Change) {
+    $dx = $script:TweakDxName[$Tweak.Id]
+    if ($dx -and $Change.Tipo -eq 'RegValor' -and $Change.Datos.Name -eq 'DirectXUserGlobalSettings') {
+        # Varios ajustes comparten este valor: se quita solo la parte de este ajuste.
+        $d = Get-DxSettings
+        if ($d.Contains($dx)) { $d.Remove($dx) }
+        if ($d.Count -gt 0) { New-ItemProperty -LiteralPath $script:DxKey -Name 'DirectXUserGlobalSettings' -Value (ConvertTo-DxString $d) -PropertyType String -Force | Out-Null }
+        else { Remove-ItemProperty -LiteralPath $script:DxKey -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue }
+        $log = @(Read-JsonList $script:LogFile)
+        foreach ($c in $log) { if ($c.Id -eq $Change.Id) { $c.Deshecho = $true } }
+        Save-JsonList $script:LogFile $log
+        return
+    }
+    Undo-Change $Change
+}
+
+function Start-TweakUndo($Tweak, [scriptblock]$Refresh) {
+    $changes = @(Get-TweakChanges $Tweak)
+    if ($changes.Count -eq 0) { Show-Info 'Este ajuste no lo cambió RigWarden, así que no hay nada que deshacer.'; & $Refresh; return }
+    if (-not (Ask-YesNo "¿Deshacer `"$($Tweak.Nombre)`"?`n`nSe devolverá a como estaba antes de que RigWarden lo cambiara.")) { return }
+    Set-Busy "Deshaciendo: $($Tweak.Nombre)..."
+    $fail = @()
+    $script:UndoNote = ''
+    foreach ($c in $changes) {
+        try { Undo-TweakChange $Tweak $c } catch { $fail += $_.Exception.Message }
+    }
+    Update-UndoGrid
+    & $Refresh
+    Clear-Busy "Deshecho: $($Tweak.Nombre)."
+    if ($fail.Count -gt 0) { Show-Info ("No se ha podido deshacer todo:`n" + (($fail | ForEach-Object { '  - ' + $_ }) -join "`n")) }
+    elseif ($Tweak.Reinicio -like '*reiniciar*') { Show-Info 'Hecho. Reinicia el PC para que el cambio se note.' }
+    elseif ($Tweak.Reinicio -like '*sesión*') { Show-Info 'Hecho. Cierra sesión y vuelve a entrar para que el cambio se note.' }
+}
+
+function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Status, [scriptblock]$OnClick, [string]$MetaLabel, [string]$TileFg, [string]$TileBg, [scriptblock]$Refresh) {
     $wrap = New-Object System.Windows.Controls.WrapPanel
     foreach ($t in $Tweaks) {
         $chips = @()
@@ -3381,6 +3482,9 @@ function New-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$Statu
         [void]$wrap.Children.Add($c.Card)
         $Checks[$t.Id] = $c.Check
         $Status[$t.Id] = $c.Pill
+        $script:TweakActions[$t.Id] = $c.Action
+        $c.Action.Tag = @{ Tweak = $t; Refresh = $Refresh }
+        $c.Action.Add_Click({ param($s, $e) $tag = $s.Tag; Invoke-Safe { Start-TweakUndo $tag.Tweak $tag.Refresh } })
     }
     return $wrap
 }
@@ -3390,11 +3494,16 @@ function Update-TweakCards([object[]]$Tweaks, [hashtable]$Checks, [hashtable]$St
         $s = Get-TweakState $t
         $cb = $Checks[$t.Id]
         $pill = $Status[$t.Id]
+        $act = $script:TweakActions[$t.Id]
+        if ($act) {
+            if ($s.Disponible -and @(Get-TweakChanges $t).Count -gt 0) { $act.Visibility = 'Visible' } else { $act.Visibility = 'Collapsed' }
+        }
         if (-not $s.Disponible) {
             Set-Pill $pill 'off' 'No disponible en tu versión de Windows'
             $cb.IsChecked = $false; $cb.IsEnabled = $false
         } elseif ($s.Activo) {
-            Set-Pill $pill 'ok' $ActiveText
+            $mine = @(Get-TweakChanges $t).Count -gt 0
+            if ($mine) { Set-Pill $pill 'ok' 'Aplicado por RigWarden' } else { Set-Pill $pill 'ok' $ActiveText }
             $cb.IsChecked = $false; $cb.IsEnabled = $false
         } else {
             Set-Pill $pill 'warn' 'Sin aplicar'
@@ -3557,7 +3666,7 @@ function Build-PrivPanel {
     $panel.Children.Clear()
     $script:PrivChecks = @{}
     $script:PrivStatus = @{}
-    [void]$panel.Children.Add((New-TweakCards $script:PrivTweaks $script:PrivChecks $script:PrivStatus { Invoke-Safe { Update-CleanCount } } '' $script:Colors.TileInk $script:Colors.TileSoft))
+    [void]$panel.Children.Add((New-TweakCards $script:PrivTweaks $script:PrivChecks $script:PrivStatus { Invoke-Safe { Update-CleanCount } } '' $script:Colors.TileInk $script:Colors.TileSoft { Invoke-Safe { Update-CleanStatus } }))
 }
 
 function Update-CleanStatus {
@@ -3592,7 +3701,8 @@ function Invoke-Clean([object[]]$Apps, [object[]]$Tweaks, [string]$Intro) {
     foreach ($t in $Tweaks) {
         Set-Busy "Aplicando: $($t.Nombre)..."
         try {
-            & $t.Apply
+            $script:CurrentTweak = $t.Id
+            try { & $t.Apply } finally { $script:CurrentTweak = $null }
             $ok += $t.Nombre
             if ($t.Reinicio -like '*reiniciar*') { $restart += $t.Nombre }
             elseif ($t.Reinicio -like '*sesión*') { $logoff += $t.Nombre }
