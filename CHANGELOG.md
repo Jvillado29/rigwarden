@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.5.5 · 21/12/2026
+
+- **Pruebas automáticas en Windows:** cada cambio que se sube a GitHub se prueba solo en una máquina Windows con el PowerShell 5.1 que trae Windows (`tests/Pruebas.ps1`). Se comprueba el registro de cambios, deshacer cada ajuste desde su tarjeta, la detección de cosas sospechosas, el archivo hosts, la ventana, los logotipos y los iconos.
+- **Corregido:** si Windows no dejaba escribir un ajuste en el registro, RigWarden lo apuntaba como aplicado igualmente. Ahora se avisa del error y no se apunta.
+
 ## 0.5.4 · 21/12/2026
 
 - **Corregido:** al abrir RigWarden podía salir el error "el índice de la matriz está elevado a NULL". Venía de los registros de cambios que el fallo de la 0.5.3 había dejado mal guardados; ahora se reparan del todo.

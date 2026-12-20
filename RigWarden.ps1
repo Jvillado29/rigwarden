@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.5.4'
+$AppVersion = '0.5.5'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -189,8 +189,8 @@ function Restore-RegValue([string]$KeyPath, [string]$Name, $Backup) {
 
 function Set-RegValueLogged([string]$Modulo, [string]$Descripcion, [string]$KeyPath, [string]$Name, $Value, [string]$Kind) {
     $bk = Get-RegValueBackup $KeyPath $Name
-    if (-not (Test-Path -LiteralPath $KeyPath)) { New-Item -Path $KeyPath -Force | Out-Null }
-    New-ItemProperty -LiteralPath $KeyPath -Name $Name -Value $Value -PropertyType $Kind -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $KeyPath)) { New-Item -Path $KeyPath -Force -ErrorAction Stop | Out-Null }
+    New-ItemProperty -LiteralPath $KeyPath -Name $Name -Value $Value -PropertyType $Kind -Force -ErrorAction Stop | Out-Null
     Add-ChangeLog $Modulo $Descripcion 'RegValor' @{ Key = $KeyPath; Name = $Name; Backup = $bk }
 }
 
@@ -3914,6 +3914,9 @@ function Start-RigWarden {
 
     [void]$window.ShowDialog()
 }
+
+# Las pruebas automáticas (tests\Pruebas.ps1) cargan las funciones sin abrir la ventana.
+if ($env:RIGWARDEN_TEST -eq '1') { return }
 
 # ----------------------------------------------------------------------------------------------
 #  Punto de entrada
