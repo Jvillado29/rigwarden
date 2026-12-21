@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.6.0 · 21/12/2026
+
+- **La ventana ya no se congela:** analizar Inicio automático, medir los procesos, la comprobación de seguridad, consultar los programas instalados y calcular o borrar los temporales se hacen en segundo plano. Mientras tanto puedes seguir usando RigWarden; abajo se ve el progreso con una barra animada, y los botones de análisis se desactivan hasta que termina.
+- **Programas:** CPU-Z muestra su icono oficial de CPUID.
+- Las pruebas automáticas en Windows comprueban también que cada análisis funciona en segundo plano.
+
 ## 0.5.5 · 21/12/2026
 
 - **Pruebas automáticas en Windows:** cada cambio que se sube a GitHub se prueba solo en una máquina Windows con el PowerShell 5.1 que trae Windows (`tests/Pruebas.ps1`). Se comprueba el registro de cambios, deshacer cada ajuste desde su tarjeta, la detección de cosas sospechosas, el archivo hosts, la ventana, los logotipos y los iconos.

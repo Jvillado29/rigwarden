@@ -167,6 +167,24 @@ if ($window) {
     Test-That ($bad.Count -eq 0) "Los $($script:AppImage.Count) iconos oficiales se cargan" ($bad -join ', ')
     $noTile = @($script:AppCatalog | Where-Object { -not $script:AppTiles[$_.Id] } | ForEach-Object { $_.Id })
     Test-That ($noTile.Count -eq 0) 'Todos los programas del catálogo tienen tarjeta con icono' ($noTile -join ', ')
+
+    # Los análisis lentos se hacen en segundo plano: se comprueba que funcionan allí.
+    foreach ($job in @(
+        @{ N = 'Inicio automático'; W = 'Get-AutostartEntries { param($m) Set-Busy $m }' },
+        @{ N = 'Procesos'; W = 'Get-ProcessScan 1' },
+        @{ N = 'Seguridad'; W = 'Get-SecurityChecks' },
+        @{ N = 'Archivos temporales'; W = 'Get-TempSummary' }
+    )) {
+        $out = $null; $err = ''
+        try {
+            $ps = New-BackgroundPowerShell
+            [void]$ps.AddScript($job.W)
+            $out = @($ps.Invoke())
+            if ($ps.HadErrors -and $ps.Streams.Error.Count -gt 0 -and $out.Count -eq 0) { $err = $ps.Streams.Error[0].ToString() }
+            $ps.Runspace.Dispose(); $ps.Dispose()
+        } catch { $err = $_.Exception.Message }
+        Test-That ((-not $err) -and $out.Count -gt 0) "En segundo plano: $($job.N) ($($out.Count) resultados)" $err
+    }
     $window.Close()
 }
 

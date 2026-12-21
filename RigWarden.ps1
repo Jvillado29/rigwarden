@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.5.5'
+$AppVersion = '0.6.0'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -1301,6 +1301,7 @@ $script:Xaml = @'
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#18232E" Padding="24,7">
       <DockPanel>
+        <ProgressBar x:Name="BusyBar" DockPanel.Dock="Right" IsIndeterminate="True" Width="140" Height="4" Margin="16,0,0,0" Foreground="#2FD6A6" Background="#2A3A49" BorderThickness="0" VerticalAlignment="Center" Visibility="Collapsed"/>
         <Ellipse Width="7" Height="7" Fill="#2FD6A6" VerticalAlignment="Center" Margin="0,0,10,0"/>
         <TextBlock x:Name="TxtStatus" Foreground="#C9D3DC" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
       </DockPanel>
@@ -1315,7 +1316,7 @@ $script:Xaml = @'
           </Grid.RowDefinitions>
           <StackPanel Grid.Row="0"><TextBlock Text="Inicio automático" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtAutoIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
-            <Button x:Name="BtnAutoScan" Style="{StaticResource Primary}" Content="Analizar"/>
+            <Button x:Name="BtnAutoScan" Tag="scan" Style="{StaticResource Primary}" Content="Analizar"/>
             <CheckBox x:Name="ChkAutoRisk" Content="Mostrar solo lo que conviene revisar" Margin="8,6,16,8" IsChecked="True"/>
             <CheckBox x:Name="ChkAutoHideReviewed" Content="Ocultar lo que ya he revisado" Margin="0,6,16,8"/>
             <TextBlock Text="Buscar:" Margin="0,6,6,8"/>
@@ -1360,7 +1361,7 @@ $script:Xaml = @'
           </Grid.RowDefinitions>
           <StackPanel Grid.Row="0"><TextBlock Text="Procesos" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtProcIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
-            <Button x:Name="BtnProcScan" Style="{StaticResource Primary}" Content="Analizar procesos (5 segundos)"/>
+            <Button x:Name="BtnProcScan" Tag="scan" Style="{StaticResource Primary}" Content="Analizar procesos (5 segundos)"/>
             <CheckBox x:Name="ChkProcRisk" Content="Mostrar solo lo que conviene revisar" Margin="8,6,16,8"/>
           </WrapPanel>
           <DataGrid x:Name="GridProc" Grid.Row="2" RowStyle="{StaticResource RiskRow}">
@@ -1399,7 +1400,7 @@ $script:Xaml = @'
           </Grid.RowDefinitions>
           <StackPanel Grid.Row="0"><TextBlock Text="Seguridad" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtSecIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
-            <Button x:Name="BtnSecScan" Style="{StaticResource Primary}" Content="Comprobar"/>
+            <Button x:Name="BtnSecScan" Tag="scan" Style="{StaticResource Primary}" Content="Comprobar"/>
             <Button x:Name="BtnSecDefender" Content="Abrir Seguridad de Windows"/>
             <TextBlock x:Name="TxtSecSummary" Margin="8,8,0,8" FontWeight="SemiBold"/>
           </WrapPanel>
@@ -1450,7 +1451,7 @@ $script:Xaml = @'
                 <StackPanel>
                   <TextBlock x:Name="TxtTempInfo" TextWrapping="Wrap" Text="Pulsa &quot;Calcular espacio&quot; para ver cuánto ocupan los archivos temporales que ya no hacen falta."/>
                   <WrapPanel Margin="0,8,0,0">
-                    <Button x:Name="BtnTempScan" Content="Calcular espacio"/>
+                    <Button x:Name="BtnTempScan" Tag="scan" Content="Calcular espacio"/>
                     <Button x:Name="BtnTempClean" Content="Borrar archivos temporales" IsEnabled="False"/>
                   </WrapPanel>
                 </StackPanel>
@@ -1496,7 +1497,7 @@ $script:Xaml = @'
             <Button x:Name="BtnAppsInstall" Style="{StaticResource Primary}" Content="Instalar seleccionados"/>
             <Button x:Name="BtnAppsRecommended" Content="Marcar la selección recomendada" ToolTip="Marca una selección básica para un PC de juegos: Firefox, Steam, Epic, Discord, HWiNFO, VLC, 7-Zip y Bitwarden."/>
             <Button x:Name="BtnAppsClear" Content="Desmarcar todo"/>
-            <Button x:Name="BtnAppsCheck" Content="Comprobar qué tengo instalado"/>
+            <Button x:Name="BtnAppsCheck" Tag="scan" Content="Comprobar qué tengo instalado"/>
             <Button x:Name="BtnAppsUpgrade" Content="Actualizar todos mis programas"/>
             <TextBlock x:Name="TxtAppsCount" Margin="8,6,0,8" FontWeight="SemiBold"/>
           </WrapPanel>
@@ -1671,6 +1672,97 @@ function Clear-Busy([string]$Message = 'Listo.') {
     $script:UI.Window.Cursor = $null
 }
 
+# --- Trabajo en segundo plano -----------------------------------------------------------------
+# Las tareas lentas (analizar, medir procesos, consultar winget...) se hacen en otro hilo para que la
+# ventana no se congele. El trabajo no toca la ventana: devuelve datos y la ventana los pinta al final.
+$script:BgSession = $null
+$script:BgJob     = $null
+$script:BgState   = [hashtable]::Synchronized(@{ Message = '' })
+$script:BgSkipVars = @('UI', 'BgSession', 'BgJob', 'BgState', 'Error', 'input', 'args', 'this', '_', 'PSItem', 'MyInvocation',
+    'PSBoundParameters', 'ExecutionContext', 'Host', 'PID', 'PSHOME', 'ShellId', 'StackTrace', 'true', 'false', 'null',
+    'PSCmdlet', 'PSScriptRoot', 'PSCommandPath', 'PWD', 'HOME', 'PSVersionTable', 'PSCulture', 'PSUICulture', 'NestedPromptLevel',
+    'LASTEXITCODE', 'Matches', 'ConsoleFileName', 'PSEdition', 'IsCoreCLR', 'IsWindows', 'IsLinux', 'IsMacOS', 'foreach', 'switch', 'sender', 'EventArgs', 'Event', 'EventSubscriber', 'SourceArgs', 'SourceEventArgs')
+
+function Test-UiValue($Value) {
+    if ($null -eq $Value) { return $false }
+    if ($Value -is [System.Windows.Threading.DispatcherObject]) { return $true }
+    if ($Value -is [System.Collections.IDictionary]) {
+        foreach ($v in @($Value.Values)) { if ($v -is [System.Windows.Threading.DispatcherObject]) { return $true } }
+    }
+    return $false
+}
+
+function New-BackgroundPowerShell {
+    # Prepara un PowerShell aparte con todas las funciones de RigWarden y una copia de sus datos.
+    if (-not $script:BgSession) {
+        $iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+        $existing = @{}
+        foreach ($c in $iss.Commands) { $existing[$c.Name] = $true }
+        foreach ($f in @(Get-ChildItem -Path Function:)) {
+            if ($f.Name -match ':' -or -not $f.ScriptBlock -or $existing.ContainsKey($f.Name) -or $f.Name -in @('Set-Busy', 'Update-UI')) { continue }
+            $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry($f.Name, $f.Definition)))
+        }
+        # Dentro del segundo plano, los mensajes de progreso se guardan en lugar de escribirse en la ventana.
+        $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry('Set-Busy', 'param([string]$Message) $BgState.Message = $Message')))
+        $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry('Update-UI', '')))
+        $script:BgSession = $iss
+    }
+    $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($script:BgSession)
+    $rs.ApartmentState = [System.Threading.ApartmentState]::STA
+    $rs.Open()
+    foreach ($v in @(Get-Variable -Scope Script -ErrorAction SilentlyContinue)) {
+        if ($script:BgSkipVars -contains $v.Name) { continue }
+        if (($v.Options -band [System.Management.Automation.ScopedItemOptions]::Constant) -or ($v.Options -band [System.Management.Automation.ScopedItemOptions]::ReadOnly)) { continue }
+        if (Test-UiValue $v.Value) { continue }
+        try { $rs.SessionStateProxy.SetVariable($v.Name, $v.Value) } catch { }
+    }
+    $rs.SessionStateProxy.SetVariable('BgState', $script:BgState)
+    $ps = [System.Management.Automation.PowerShell]::Create()
+    $ps.Runspace = $rs
+    return $ps
+}
+
+function Set-BackgroundUi([bool]$On) {
+    $script:UI.BusyBar.Visibility = $(if ($On) { 'Visible' } else { 'Collapsed' })
+    foreach ($b in @($script:UI.Values)) {
+        if ($b -is [System.Windows.Controls.Button] -and "$($b.Tag)" -eq 'scan') { $b.IsEnabled = -not $On }
+    }
+}
+
+function Start-Background {
+    # Ejecuta $Work en segundo plano y, al terminar, llama a $Done con lo que devuelva.
+    param([string]$Message, [scriptblock]$Work, [scriptblock]$Done, [object[]]$Arguments = @())
+    if ($script:BgJob) { Show-Info 'RigWarden está terminando otra tarea. Espera a que acabe (lo verás abajo, en la barra de estado).'; return }
+    $script:BgState.Message = $Message
+    $script:UI.TxtStatus.Text = $Message
+    Set-BackgroundUi $true
+    $ps = New-BackgroundPowerShell
+    [void]$ps.AddScript($Work.ToString())
+    foreach ($a in $Arguments) { [void]$ps.AddArgument($a) }
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(150)
+    $script:BgJob = @{ PS = $ps; Async = $ps.BeginInvoke(); Done = $Done; Timer = $timer }
+    $timer.Add_Tick({ Invoke-Safe { Test-BackgroundJob } })
+    $timer.Start()
+}
+
+function Test-BackgroundJob {
+    $j = $script:BgJob
+    if (-not $j) { return }
+    if ($script:UI.TxtStatus.Text -ne $script:BgState.Message) { $script:UI.TxtStatus.Text = $script:BgState.Message }
+    if (-not $j.Async.IsCompleted) { return }
+    $j.Timer.Stop()
+    $script:BgJob = $null
+    $result = $null; $err = $null
+    try { $result = $j.PS.EndInvoke($j.Async) } catch { $err = $_.Exception.InnerException; if (-not $err) { $err = $_.Exception } }
+    try { $j.PS.Runspace.Dispose(); $j.PS.Dispose() } catch { }
+    Set-BackgroundUi $false
+    if ($err) { Clear-Busy 'No se ha podido terminar.'; Show-Error "Ha habido un problema:`n`n$($err.Message)"; return }
+    $items = @()
+    if ($result) { foreach ($r in $result) { $items += $r } }
+    & $j.Done $items
+}
+
 function Show-Info([string]$Text) {
     [void][System.Windows.MessageBox]::Show($Text, $AppName, [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
 }
@@ -1832,12 +1924,13 @@ function Show-AutoDetail {
 function Start-AutoScan {
     $script:SigCache = @{}
     $script:InstalledProgs = $null
-    Set-Busy 'Analizando...'
-    $script:AutoList = @(Get-AutostartEntries { param($m) Set-Busy $m })
-    Update-AutoGrid
-    Clear-Busy $script:UI.TxtStatus.Text
-    $script:UI.Window.Cursor = $null
-    Show-AutoDetail
+    Start-Background 'Analizando...' { Get-AutostartEntries { param($m) Set-Busy $m } } {
+        param($r)
+        $script:AutoList = @($r)
+        Update-AutoGrid
+        Clear-Busy $script:UI.TxtStatus.Text
+        Show-AutoDetail
+    }
 }
 
 function Invoke-AutoUserAction([string]$Action) {
@@ -1942,8 +2035,14 @@ function Show-ProcDetail {
 function Start-ProcScan {
     $script:SigCache = @{}
     $script:InstalledProgs = $null
-    Set-Busy 'Midiendo el uso de CPU durante 5 segundos... (no toques el PC)'
-    $script:ProcList = @(Get-ProcessScan 5)
+    Start-Background 'Midiendo el uso de CPU durante 5 segundos...' { Get-ProcessScan 5 } {
+        param($r)
+        $script:ProcList = @($r)
+        Complete-ProcScan
+    }
+}
+
+function Complete-ProcScan {
     Update-ProcGrid
     $sus = @($script:ProcList | Where-Object { $_.Riesgo -eq 'Sospechoso' }).Count
     $rev = @($script:ProcList | Where-Object { $_.Riesgo -eq 'Revisar' }).Count
@@ -2011,11 +2110,13 @@ function Show-SecDetail {
 }
 
 function Start-SecScan {
-    Set-Busy 'Comprobando la seguridad del equipo...'
-    $script:SecList = @(Get-SecurityChecks)
-    Update-SecGrid
-    Clear-Busy 'Comprobación de seguridad terminada.'
-    Show-SecDetail
+    Start-Background 'Comprobando la seguridad del equipo...' { Get-SecurityChecks } {
+        param($r)
+        $script:SecList = @($r)
+        Update-SecGrid
+        Clear-Busy 'Comprobación de seguridad terminada.'
+        Show-SecDetail
+    }
 }
 
 function Invoke-SecFix {
@@ -2567,8 +2668,9 @@ $script:AppLogo = @{
 #   Playnite (github.com/JosefNemec/Playnite, licencia MIT)
 #   PowerToys (github.com/microsoft/PowerToys, licencia MIT)
 #   CrystalDiskInfo (github.com/hiyohiyo/CrystalDiskInfo, licencia MIT)
-# y los de Everything, GPU-Z y HWiNFO, sacados de los propios programas instalados.
+# y los de Everything, GPU-Z, HWiNFO y CPU-Z, sacados de los propios programas.
 $script:AppImage = @{
+    'CPUID.CPU-Z' = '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'
     'voidtools.Everything' = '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'
     'TechPowerUp.GPU-Z' = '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'
     'REALiX.HWiNFO' = 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAR8SURBVGhD7VpdTFtlGD62XFBDMdH2O01FrHYDQswkpEoXQwyJCQkXspqqXLmEEG/JsoTIzX5MsRs6jdQsQbzCtN3NdtUW7UwpgoRgNrZlmeDMzNjGNlCWLUrCtN8x79FDvvP9rN+R/4U3eb7vec95eM/78H79uaiiEGF/2mtzth4IuT44fQpFctMokpvbIph2dZ855dx3MGR/psJG9rwSjlff3IWOfDup9gxrKJLDsNOczEUaq5zOi3F0NDvp2PvWLnPzwX1VKJK7C6JtgrtPvvZ2ld683f18CTqavQg3aLck3/P5D9rekxMATO4vfTbG1ctyOpfl6MOzF0s8L5Yo5eHu/TwBzYdmFjQIjDEm9/jUHFcvy+ncCn/q3UP7FfehdFZ3VARDMwvQMxPxqTlGu2E4PJRV1J7hRZFDkm/FCaBIbhEMGAkjIPkWNYAVWGQge4Re6B3Br385iYMnJ7D3o2GmzloDJiB0SHLZCYTjU/p1iHtLD/Gno79qzx3Lc2vycit83Q0Ymvy137Vno3mmJi+3wnUDsMhA9giBAV4c+e4qU3MtsCETgPjltz+ZmrzcCt9QA8AronmmPp1b4boBWGSw2iME4Ts+wtRdLTZ0Ar7jI0x9OrfCdwyslYHqE6P4ja9+1HZ/Msp9tojrBmCRwXq8Bjw9wzg2fh0//Lug31/+qwAffNAc83wRNnUC3d/McHUHUj8J+yD5phuYunWfq5uYvSfsg+S6AVhksB5H6OeFP2iJHpduP2CeL8KmTmBg8gZX98X4dWEfJN90A1UnRrVLtx+YdOdu3sf+j78X9kFy3QAsMngncQEfTE8zaB08b9LVx8bx4bNXuYBvpHTdimgev3/mMj6Wv4Y7Tl/mah4F6QnQuUhjldO5Ff54GEBVL+PtDEVVVQ2AEMLFOJmLNFY5nVvhsEsbCAaDWnNzMwCTeyAQMOn9fr9xn9Tq3OPxmGo2NDRwda8EAsI+SK4bgEUGmUzG+JwxRTweN+nC4TAtWQmfz2fSplIpWqJHMplkni+C9AQymYzpvd3Y4/G4SQ8GyPd+kvt8PlPNVCrF1SWTSWEfJH88DMAig50jtDMBPrb/BOiLIr5jYL0MwCKDrfwaWHFDOyR5Op02/beM3coEKisrpSaQSCSEfTATUFV1USQgeX9/v+lhVg3Mz88zNUUGent7hX2QHCG0qLjd7ixcKIaWlhZjwqaQPUIDAwNMTd4RKhQKuLGxkdEKkFXKy8vfEzmk+deDg/9rArOzs1pNTQ1TkzeBWCzG6EQcelfsdnsJQugCT0Bzr9er9fX14eXlZWkDY2NjWn19PbcmaWBpaUmLRqOax+NhdDwOPUPv//7UwOHYjRC689+NoqitrcUdHR24q6sLh0Ih0726ujr9emdnJ25qaoKHMn9voK2tTde2t7fj6upq5v4jcAd6Nv1eorS01I8QmuC5NTiZizRWOZ0X49Cjw+Hwm5o3wmazPVFWVtbqcrkSCKErqqreRAjdUlV1BUZOXl8Np3MOhx6uQE9Op7MVeiR7/gcdzh3mlY/T7AAAAABJRU5ErkJggg=='
@@ -2853,11 +2955,15 @@ function Clear-AppSelection {
 function Start-AppsCheck {
     $w = Get-Winget
     if (-not $w) { return }
-    Set-Busy 'Comprobando qué programas tienes instalados (puede tardar hasta un minuto)...'
-    $script:InstalledApps = Get-InstalledAppIds $w
-    Update-LocalAppInventory
-    $n = Update-AppsInstalledView
-    Clear-Busy "Programas: tienes instalados $n de los $($script:AppCatalog.Count) del catálogo."
+    Start-Background 'Comprobando qué programas tienes instalados (puede tardar hasta un minuto)...' { param($w) Get-InstalledAppIds $w } {
+        param($r)
+        $ids = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($x in @($r)) { foreach ($y in @($x)) { if ($y) { $ids.Add([string]$y) } } }
+        $script:InstalledApps = [System.Collections.Generic.HashSet[string]]::new([string[]]$ids.ToArray(), [System.StringComparer]::OrdinalIgnoreCase)
+        Update-LocalAppInventory
+        $n = Update-AppsInstalledView
+        Clear-Busy "Programas: tienes instalados $n de los $($script:AppCatalog.Count) del catálogo."
+    } @($w)
 }
 
 function Start-AppsInstall {
@@ -3612,8 +3718,7 @@ function Format-Size([double]$Bytes) {
     return ('{0:N0} KB' -f ($Bytes / 1KB))
 }
 
-function Show-TempInfo {
-    Set-Busy 'Calculando el espacio que ocupan los archivos temporales...'
+function Get-TempSummary {
     $lines = @(); $total = 0
     foreach ($t in (Get-TempTargets)) {
         $sum = 0
@@ -3621,15 +3726,20 @@ function Show-TempInfo {
         $total += $sum
         $lines += "  $($t.Nombre): $(Format-Size $sum)"
     }
-    $script:UI.TxtTempInfo.Text = "Se pueden liberar $(Format-Size $total):`n" + ($lines -join "`n")
-    $script:UI.BtnTempClean.IsEnabled = ($total -gt 0)
-    Clear-Busy "Limpieza: se pueden liberar $(Format-Size $total)."
+    return [pscustomobject]@{ Total = $total; Lines = $lines }
 }
 
-function Start-TempClean {
-    $msg = "Se van a borrar los archivos temporales de más de un día de antigüedad (los más recientes se dejan por si algún programa los está usando).`n`nSon archivos que Windows y los programas crean para trabajar y ya no necesitan: no se borra nada tuyo. Esto no se puede deshacer, pero tampoco hace falta.`n`n¿Continuar?"
-    if (-not (Ask-YesNo $msg)) { return }
-    Set-Busy 'Borrando archivos temporales...'
+function Show-TempInfo {
+    Start-Background 'Calculando el espacio que ocupan los archivos temporales...' { Get-TempSummary } {
+        param($r)
+        $x = @($r)[0]
+        $script:UI.TxtTempInfo.Text = "Se pueden liberar $(Format-Size $x.Total):`n" + ($x.Lines -join "`n")
+        $script:UI.BtnTempClean.IsEnabled = ($x.Total -gt 0)
+        Clear-Busy "Limpieza: se pueden liberar $(Format-Size $x.Total)."
+    }
+}
+
+function Remove-TempFiles {
     $freed = 0; $skipped = 0
     foreach ($t in (Get-TempTargets)) {
         foreach ($f in (Get-OldFiles $t.Ruta)) {
@@ -3642,13 +3752,23 @@ function Start-TempClean {
                 ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
         }
     }
-    Add-ChangeLog 'Limpieza' "Archivos temporales borrados: $(Format-Size $freed) liberados." 'Info' @{}
-    Update-UndoGrid
-    Clear-Busy "Limpieza: $(Format-Size $freed) liberados."
-    $res = "Listo: se han liberado $(Format-Size $freed)."
-    if ($skipped -gt 0) { $res += "`n`n$skipped archivo(s) estaban en uso y se han dejado; es normal." }
-    Show-Info $res
-    Show-TempInfo
+    return [pscustomobject]@{ Freed = $freed; Skipped = $skipped }
+}
+
+function Start-TempClean {
+    $msg = "Se van a borrar los archivos temporales de más de un día de antigüedad (los más recientes se dejan por si algún programa los está usando).`n`nSon archivos que Windows y los programas crean para trabajar y ya no necesitan: no se borra nada tuyo. Esto no se puede deshacer, pero tampoco hace falta.`n`n¿Continuar?"
+    if (-not (Ask-YesNo $msg)) { return }
+    Start-Background 'Borrando archivos temporales...' { Remove-TempFiles } {
+        param($r)
+        $x = @($r)[0]
+        Add-ChangeLog 'Limpieza' "Archivos temporales borrados: $(Format-Size $x.Freed) liberados." 'Info' @{}
+        Update-UndoGrid
+        Clear-Busy "Limpieza: $(Format-Size $x.Freed) liberados."
+        $res = "Listo: se han liberado $(Format-Size $x.Freed)."
+        if ($x.Skipped -gt 0) { $res += "`n`n$($x.Skipped) archivo(s) estaban en uso y se han dejado; es normal." }
+        Show-Info $res
+        Show-TempInfo
+    }
 }
 
 # --- Selección y aplicación ---
