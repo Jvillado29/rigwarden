@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.7.1 · 21/12/2026
+
+- **Gaming > Estado del equipo** (y el informe): avisa si algún otro disco interno está casi lleno, no solo el del sistema.
+- **Informe:** el resumen de "Lo que arranca solo" ya no cuenta lo que has marcado como revisado, y en la tabla aparece primero lo pendiente. Ya no salen filas vacías en los cambios ni particiones diminutas en los discos.
+- Las rutas con el carácter de escape de la consola (`C:\Program^ Files`) se leen y se muestran bien.
+
 ## 0.7.0 · 21/12/2026
 
 - **Nueva pestaña Informe:** crea una página con el resumen del PC (componentes y versión de Windows, seguridad, lo que arranca solo y lo que conviene revisar, procesos, estado para jugar, ajustes y cambios hechos con RigWarden). Se guarda en el Escritorio y se abre en el navegador, desde donde se puede imprimir o guardar en PDF. Por defecto oculta tu nombre de usuario y el del equipo, para poder mandársela a otra persona. También se puede copiar un resumen corto en texto.

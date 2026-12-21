@@ -76,6 +76,9 @@ Test-That ($x.Nivel -eq 'Normal') 'Un programa firmado con una dirección de int
 $x = Get-RiskAssessment -Path 'C:\Users\x\AppData\Roaming\upd\svc.exe' -Command '"C:\Users\x\AppData\Roaming\upd\svc.exe" http://203.0.113.5/a' -Sig $unsigned
 Test-That ($x.Nivel -eq 'Sospechoso') 'Un programa sin firma en AppData que se conecta a una IP es sospechoso' $x.Nivel
 
+$tg = @(Get-ScriptTargets 'cmd.exe /d /s /c "C:\Program^ Files\nodejs\npx.cmd -y @playwright/mcp"')
+Test-That ($tg -contains 'C:\Program Files\nodejs\npx.cmd') 'Lee las rutas con el carácter de escape de la consola (^)' ($tg -join ' | ')
+
 Write-Section 'Archivo hosts'
 $h = Get-HostsAnalysis @('# comentario', '127.0.0.1 localhost', '0.0.0.0 ic.adobe.io', '192.168.1.20 nas.local', '203.0.113.5 www.mibanco.es', '0.0.0.0 wdcp.microsoft.com')
 Test-That ($h.Bloqueos -eq 2 -and $h.Adobe -eq 1) 'Cuenta los bloqueos y los de Adobe'

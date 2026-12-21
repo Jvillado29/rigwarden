@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.7.0'
+$AppVersion = '0.7.1'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1'
@@ -285,7 +285,8 @@ function Resolve-CommandPath([string]$Command) {
 function Get-ScriptTargets([string]$Command) {
     $out = New-Object 'System.Collections.Generic.List[string]'
     if ([string]::IsNullOrWhiteSpace($Command)) { return }
-    $c = [Environment]::ExpandEnvironmentVariables($Command)
+    # En cmd, ^ escapa el carácter siguiente (C:\Program^ Files): se quita para leer la ruta real.
+    $c = [regex]::Replace([Environment]::ExpandEnvironmentVariables($Command), '\^(.)', '$1')
     $ext = 'py|pyw|ps1|psm1|bat|cmd|vbs|vbe|js|jse|wsf|hta|dll|ocx|cpl'
     foreach ($m in [regex]::Matches($c, "(?i)[a-z]:\\[^""<>|*?\r\n,&]*?\.($ext)(?![a-z0-9])")) {
         if (-not $out.Contains($m.Value)) { $out.Add($m.Value) }
@@ -3239,6 +3240,17 @@ function Get-GamingChecks {
             else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Espacio suficiente.' } }
         }
     } catch { }
+    try {
+        # Otros discos internos: solo se avisa si están casi llenos.
+        foreach ($d in @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop)) {
+            if ($d.DeviceID -eq $env:SystemDrive -or -not $d.Size -or [double]$d.Size -lt 8GB) { continue }
+            $pct = [math]::Round($d.FreeSpace / $d.Size * 100)
+            $free = [math]::Round($d.FreeSpace / 1GB)
+            if ($pct -lt 5 -or $free -lt 10) {
+                $r += [pscustomobject]@{ Ok = $false; Texto = "Disco $($d.DeviceID) casi lleno: $free GB libres ($pct %)"; Consejo = 'Si tienes juegos o descargas en esta unidad, pueden fallar al actualizarse o al guardar. Libera espacio o mueve cosas a otro disco.' }
+            }
+        }
+    } catch { }
     return $r
 }
 
@@ -3979,7 +3991,7 @@ function Get-PcHardware {
         }
     } catch { }
     try {
-        foreach ($v in @(Get-Volume -ErrorAction Stop | Where-Object { $_.DriveLetter -and $_.Size -gt 0 } | Sort-Object DriveLetter)) {
+        foreach ($v in @(Get-Volume -ErrorAction Stop | Where-Object { $_.DriveLetter -and $_.Size -ge 1GB -and "$($_.DriveType)" -ne 'CD-ROM' } | Sort-Object DriveLetter)) {
             $free = [double]$v.SizeRemaining; $size = [double]$v.Size
             Add-Row 'Discos' "Unidad $($v.DriveLetter):" ("$([math]::Round($free / 1GB)) GB libres de $([math]::Round($size / 1GB)) GB ($([int](100 * $free / $size)) %)")
         }
@@ -4047,8 +4059,12 @@ function ConvertTo-PcReportHtml($Data, [object[]]$Tweaks, [object[]]$Changes, [b
 
     $secBad = @($Data.Seguridad | Where-Object { $_.Estado -eq 'Problema' }).Count
     $secWarn = @($Data.Seguridad | Where-Object { $_.Estado -eq 'Atención' }).Count
+    $isRev = { param($x) $script:Reviewed -and $script:Reviewed.Contains([string]$x.Id) }
     $autoSus = @($Data.Inicio | Where-Object { $_.Riesgo -eq 'Sospechoso' })
     $autoRev = @($Data.Inicio | Where-Object { $_.Riesgo -eq 'Revisar' })
+    $autoDone = @(@($autoSus + $autoRev) | Where-Object { & $isRev $_ }).Count
+    $autoSusP = @($autoSus | Where-Object { -not (& $isRev $_) }).Count
+    $autoRevP = @($autoRev | Where-Object { -not (& $isRev $_) }).Count
     $procSus = @($Data.Procesos | Where-Object { $_.Riesgo -eq 'Sospechoso' })
     $procRev = @($Data.Procesos | Where-Object { $_.Riesgo -eq 'Revisar' })
     $gameBad = @($Data.Juego | Where-Object { -not $_.Ok }).Count
@@ -4084,8 +4100,11 @@ th{color:var(--muted);font-weight:600;font-size:12px;border-top:0;background:#F5
     W '<div class="summary">'
     $c = 'ok'; if ($secBad -gt 0) { $c = 'bad' } elseif ($secWarn -gt 0) { $c = 'warn' }
     W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($secBad, 'problema', 'problemas'), @($secWarn, 'aviso', 'avisos')) 'Todo correcto') + '</b><span>Seguridad</span></div>')
-    $c = 'ok'; if ($autoSus.Count -gt 0) { $c = 'bad' } elseif ($autoRev.Count -gt 0) { $c = 'warn' }
-    W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($autoSus.Count, 'sospechoso', 'sospechosos'), @($autoRev.Count, 'a revisar', 'a revisar')) 'Nada sospechoso') + "</b><span>Lo que arranca solo ($(@($Data.Inicio).Count) elementos)</span></div>")
+    $c = 'ok'; if ($autoSusP -gt 0) { $c = 'bad' } elseif ($autoRevP -gt 0) { $c = 'warn' }
+    $none = 'Nada pendiente'; if ($autoDone -eq 0) { $none = 'Nada sospechoso' }
+    $sub = "Lo que arranca solo ($(@($Data.Inicio).Count) elementos"
+    if ($autoDone -gt 0) { $sub += "; $autoDone ya revisado(s) por ti" }
+    W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($autoSusP, 'sospechoso sin revisar', 'sospechosos sin revisar'), @($autoRevP, 'a revisar', 'a revisar')) $none) + "</b><span>$sub)</span></div>")
     if ($Data.ConProcesos) {
         $c = 'ok'; if ($procSus.Count -gt 0) { $c = 'bad' } elseif ($procRev.Count -gt 0) { $c = 'warn' }
         W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($procSus.Count, 'sospechoso', 'sospechosos'), @($procRev.Count, 'a revisar', 'a revisar')) 'Nada sospechoso') + "</b><span>Procesos en marcha ($(@($Data.Procesos).Count))</span></div>")
@@ -4109,7 +4128,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;border-top:0;background:#F5
 
     # Arranque automático
     W '<section><h2>Lo que arranca solo</h2><p class="note">Solo se muestran los elementos marcados para revisar o sospechosos; el resto es normal.</p>'
-    $list = @($autoSus + $autoRev)
+    $list = @(@($autoSus + $autoRev) | Sort-Object { [int](& $isRev $_) })
     if ($list.Count -eq 0) { W '<p class="empty">Nada sospechoso ni para revisar.</p>' }
     else {
         W '<table><tr><th>Riesgo</th><th>Elemento</th><th>Qué ejecuta y por qué está marcado</th></tr>'
@@ -4189,7 +4208,7 @@ function ConvertTo-PcReportText($Data, [bool]$Private) {
 }
 
 function Get-ReportChanges {
-    return @(@(Read-JsonList $script:LogFile) | Where-Object { -not $_.Deshecho -and $_.Tipo -ne 'Info' } | Sort-Object Fecha -Descending | Select-Object -First 30)
+    return @(@(Read-JsonList $script:LogFile) | Where-Object { $_.Id -and -not $_.Deshecho -and $_.Tipo -ne 'Info' } | Sort-Object Fecha -Descending | Select-Object -First 30)
 }
 
 function Start-PcReport {
