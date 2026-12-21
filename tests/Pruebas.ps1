@@ -216,6 +216,21 @@ if ($window) {
         $ok = (-not $err) -and $text -and ($text -notlike 'Selecciona*')
         Test-That $ok "$($tab.N): al seleccionar una fila aparece su descripción" "$err $diag texto: '$($text.Substring(0, [Math]::Min(60, $text.Length)))'"
     }
+
+    # Informe del PC
+    $err = ''; $html = ''; $txt = ''
+    try {
+        $ps = New-BackgroundPowerShell
+        [void]$ps.AddScript('Get-PcReportData $false')
+        $data = @($ps.Invoke())[0]
+        $ps.Runspace.Dispose(); $ps.Dispose()
+        $html = ConvertTo-PcReportHtml $data @(Get-ReportTweaks) @(Get-ReportChanges) $false
+        $txt = ConvertTo-PcReportText $data $false
+    } catch { $err = $_.Exception.Message }
+    Test-That ((-not $err) -and $html -match '<h2>Equipo</h2>' -and $html -match '<h2>Seguridad</h2>' -and $html -match 'Procesador') 'El informe del PC se genera' $err
+    Test-That ($txt -match 'Procesador') 'El resumen en texto se genera'
+    $who = Protect-ReportText "C:\Users\$env:USERNAME\AppData\x.exe en $env:COMPUTERNAME" $false
+    Test-That (($who -notmatch [regex]::Escape($env:USERNAME)) -and ($who -match '<usuario>') -and ($who -match '<equipo>')) 'El informe oculta el usuario y el equipo' $who
     $window.Close()
 }
 

@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.6.2'
+$AppVersion = '0.7.0'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1'
@@ -1543,6 +1543,29 @@ $script:Xaml = @'
         </Grid>
       </TabItem>
 
+      <TabItem Header="Informe" Tag="&#xE8A5;">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Text="Informe del PC" Style="{StaticResource PageTitle}"/>
+            <TextBlock x:Name="TxtReportIntro" Style="{StaticResource Intro}"/>
+            <Border Style="{StaticResource Detail}" Margin="0,0,0,14">
+              <StackPanel>
+                <TextBlock Text="Qué incluir" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <CheckBox x:Name="ChkRepProc" Content="Procesos en marcha (tarda 5 segundos más; no toques el PC mientras)" IsChecked="True" Margin="0,0,0,10"/>
+                <CheckBox x:Name="ChkRepPrivate" Content="Datos que te identifican: tu nombre de usuario y el nombre del equipo"/>
+                <TextBlock Style="{StaticResource SectionNote}" Margin="26,4,0,0" Text="Déjalo sin marcar si vas a mandar el informe a otra persona: en las rutas de archivos aparecerá &lt;usuario&gt; en lugar de tu nombre."/>
+              </StackPanel>
+            </Border>
+            <WrapPanel>
+              <Button x:Name="BtnReport" Tag="scan" Style="{StaticResource Primary}" Content="Crear informe"/>
+              <Button x:Name="BtnReportOpen" Content="Abrir el último informe" IsEnabled="False"/>
+              <Button x:Name="BtnReportCopy" Content="Copiar resumen en texto" IsEnabled="False" ToolTip="Copia una versión corta del informe para pegarla en un chat o un correo."/>
+            </WrapPanel>
+            <TextBlock x:Name="TxtReportResult" TextWrapping="Wrap" Foreground="#17212B" Margin="0,6,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
       <TabItem Header="Ayuda" Tag="&#xE897;">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
@@ -1589,6 +1612,7 @@ function Get-IntroTexts {
         Sec   = 'Revisa los puntos que suele atacar el malware: el antivirus y sus exclusiones, bloqueos del sistema, el firewall, el archivo hosts... Haz clic en una comprobación para ver qué significa y, si hay un problema, pulsa el botón de la derecha para solucionarlo.'
         Clean = 'Quita lo que Windows trae y casi nadie usa: apps preinstaladas, anuncios del menú Inicio y de la pantalla de bloqueo, y la recopilación de datos. Pulsa "Limpieza recomendada" para hacerlo de una vez, o marca solo lo que quieras. Cada opción explica qué hace, y todo se puede deshacer desde la pestaña Deshacer.'
         Game  = 'Ajustes de Windows que mejoran la experiencia de juego. Pulsa "Optimizar automáticamente" para activar de una vez todos los recomendados, o marca solo los que quieras. Cada tarjeta explica qué hace y cuánto mejora, y todo se puede deshacer desde la pestaña Deshacer. Arriba verás si la RAM, el driver de la gráfica o la pantalla están rindiendo al máximo: eso no se cambia desde Windows, pero te explicamos cómo hacerlo.'
+        Report = 'Crea un resumen de tu PC en una página que se abre en el navegador: los componentes y la versión de Windows, el estado de seguridad, lo que arranca solo y lo que conviene revisar, el estado para jugar y los ajustes que ha hecho RigWarden. Sirve para guardarlo o para mandárselo a alguien que te esté ayudando. Se guarda en tu Escritorio y no se envía a ningún sitio.'
         Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar qué tengo instalado" para ver cuáles tienes ya.'
         Undo  = 'Cada cambio que haces con esta herramienta queda apuntado aquí junto con una copia de seguridad, para poder deshacerlo. Además, puedes crear un punto de restauración de Windows: una "foto" del sistema a la que volver si algo sale mal.'
     }
@@ -1618,6 +1642,10 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Reactivar: deshace una desactivación.
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
+
+== Informe ==
+
+La pestaña Informe crea una página con el resumen del PC: componentes, seguridad, lo que arranca solo, procesos, estado para jugar y ajustes aplicados. Se guarda en el Escritorio y se abre en el navegador; desde ahí puedes imprimirla o guardarla en PDF. Por defecto no incluye tu nombre de usuario ni el nombre del equipo, para que puedas mandársela a otra persona sin problema.
 
 == Limpieza ==
 
@@ -3011,6 +3039,7 @@ $script:HvciKey       = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scen
 $script:PowerPlanFile = Join-Path $script:DataDir 'plan-energia.txt'
 $script:IsLaptop      = $false
 $script:CpuName       = ''
+$script:HasNvidia     = $false
 $script:GameChecks    = @{}
 $script:GameStatus    = @{}
 
@@ -3090,7 +3119,7 @@ $script:GameTweaks = @(
     },
     [pscustomobject]@{
         Id = 'hags'; Nombre = 'Programación de GPU acelerada por hardware'; Impacto = 'Media'; Reinicio = 'requiere reiniciar'; Recomendado = $true; Aviso = ''
-        Desc = 'La tarjeta gráfica gestiona su propia memoria, lo que reduce algo el retraso. Necesaria para la Generación de fotogramas de NVIDIA (DLSS, en las RTX 40 y 50); en gráficas AMD e Intel modernas también es compatible.'
+        Desc = 'La tarjeta gráfica gestiona su propia memoria, lo que reduce algo el retraso. Necesaria para la Generación de fotogramas de NVIDIA (DLSS, en las RTX 40 y 50).'
         Available = { $true }
         Test  = { (Get-RegValueOr 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 1) -eq 2 }
         Apply = { Set-RegValueLogged 'Gaming' 'Programación de GPU acelerada por hardware activada' 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 'DWord' }
@@ -3272,12 +3301,17 @@ function Show-GamingChecks {
 
 function Build-GamePanel {
     try { $script:IsLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop) } catch { $script:IsLaptop = $false }
+    try { $script:HasNvidia = [bool](@(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' }).Count) } catch { $script:HasNvidia = $false }
     try { $script:CpuName = "$((Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1).Name)" } catch { $script:CpuName = '' }
     $panel = $script:UI.PanelGame
     $panel.Children.Clear()
     $script:GameChecks = @{}
     $script:GameStatus = @{}
     foreach ($t in $script:GameTweaks) {
+        if ($t.Id -eq 'hags' -and -not $script:HasNvidia) {
+            $t.Recomendado = $false
+            $t.Aviso = 'En algunas gráficas AMD e Intel provoca tirones y caídas de FPS en ciertos juegos. Actívalo solo si un programa o juego te lo pide; si después notas tirones, desactívalo.'
+        }
         if ($t.Id -eq 'power' -and $script:IsLaptop) { $t.Recomendado = $false; $t.Aviso = 'Este equipo es un portátil: con este plan gastará bastante más batería.' }
         if ($t.Id -eq 'power' -and $script:CpuName -match 'Ryzen 9 \d{4}X3D') {
             $t.Recomendado = $false
@@ -3873,6 +3907,313 @@ function Start-CleanRefresh {
     Clear-Busy "Limpieza: $nApps app(s) preinstalada(s) que se pueden quitar y $nPend ajuste(s) sin aplicar."
 }
 
+# --- Pestaña: Informe del PC ------------------------------------------------------------------
+# Resumen del equipo en una página HTML que se guarda en el Escritorio. No se envía a ningún sitio.
+$script:LastReport = ''
+$script:LastReportText = ''
+
+function Get-PcHardware {
+    $rows = New-Object 'System.Collections.Generic.List[object]'
+    function Add-Row([string]$Grupo, [string]$Nombre, [string]$Valor) { $rows.Add([pscustomobject]@{ Grupo = $Grupo; Nombre = $Nombre; Valor = $Valor }) }
+
+    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+    try {
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        $ver = "$($os.Caption)"
+        if ($cv.DisplayVersion) { $ver += " $($cv.DisplayVersion)" }
+        if ($cv.CurrentBuild) { $ver += " (compilación $($cv.CurrentBuild).$($cv.UBR))" }
+        Add-Row 'Sistema' 'Windows' $ver
+        if ($os.InstallDate) { Add-Row 'Sistema' 'Instalado el' ([datetime]$os.InstallDate).ToString('dd/MM/yyyy') }
+        if ($os.LastBootUpTime) {
+            $up = (Get-Date) - [datetime]$os.LastBootUpTime
+            Add-Row 'Sistema' 'Encendido desde' ("$(([datetime]$os.LastBootUpTime).ToString('dd/MM/yyyy HH:mm')) (hace $([int]$up.TotalDays) días y $($up.Hours) h)")
+        }
+    } catch { }
+    try {
+        foreach ($c in @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop)) {
+            Add-Row 'Equipo' 'Procesador' ("$($c.Name)".Trim() + " ($($c.NumberOfCores) núcleos, $($c.NumberOfLogicalProcessors) hilos)")
+        }
+    } catch { }
+    try {
+        $b = Get-CimInstance -ClassName Win32_BaseBoard -ErrorAction Stop | Select-Object -First 1
+        if ($b) { Add-Row 'Equipo' 'Placa base' ("$($b.Manufacturer) $($b.Product)".Trim()) }
+        $bios = Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop | Select-Object -First 1
+        if ($bios) {
+            $t = "$($bios.SMBIOSBIOSVersion)"
+            if ($bios.ReleaseDate) { $t += " (del $(([datetime]$bios.ReleaseDate).ToString('dd/MM/yyyy')))" }
+            Add-Row 'Equipo' 'BIOS' $t
+        }
+    } catch { }
+    try {
+        $mods = @(Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction Stop)
+        if ($mods.Count -gt 0) {
+            $total = 0; foreach ($m in $mods) { $total += [double]$m.Capacity }
+            $sizes = @($mods | ForEach-Object { [int]([double]$_.Capacity / 1GB) })
+            $t = "$([int]($total / 1GB)) GB"
+            if (@($sizes | Select-Object -Unique).Count -eq 1) { $t += " ($($mods.Count) x $($sizes[0]) GB)" } else { $t += " (" + (($sizes | ForEach-Object { "$_ GB" }) -join ' + ') + ')' }
+            $cfg = @($mods | ForEach-Object { [int]$_.ConfiguredClockSpeed } | Where-Object { $_ -gt 0 } | Sort-Object -Unique)
+            $max = @($mods | ForEach-Object { [int]$_.Speed } | Where-Object { $_ -gt 0 } | Sort-Object -Unique)
+            if ($cfg.Count -gt 0) { $t += " a $($cfg[0]) MHz" }
+            if ($max.Count -gt 0 -and $cfg.Count -gt 0 -and $max[-1] -gt $cfg[0]) { $t += " (los módulos admiten $($max[-1]) MHz)" }
+            $part = @($mods | ForEach-Object { "$($_.Manufacturer) $($_.PartNumber)".Trim() } | Where-Object { $_ } | Sort-Object -Unique)
+            if ($part.Count -gt 0) { $t += ' · ' + ($part -join ', ') }
+            Add-Row 'Equipo' 'Memoria RAM' $t
+        }
+    } catch { }
+    try {
+        foreach ($g in @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual|Parsec|Meta|Mirror|DisplayLink|Indirect' })) {
+            $t = "$($g.Name) · driver $($g.DriverVersion)"
+            if ($g.DriverDate) { $t += " (del $(([datetime]$g.DriverDate).ToString('dd/MM/yyyy')))" }
+            if ($g.CurrentRefreshRate) { $t += " · pantalla a $($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution) y $($g.CurrentRefreshRate) Hz" }
+            Add-Row 'Equipo' 'Gráfica' $t
+        }
+    } catch { }
+    try {
+        foreach ($d in @(Get-PhysicalDisk -ErrorAction Stop | Sort-Object DeviceId)) {
+            $t = "$($d.FriendlyName)".Trim() + " · $([math]::Round([double]$d.Size / 1GB)) GB"
+            if ($d.MediaType -and "$($d.MediaType)" -ne 'Unspecified') { $t += " · $($d.MediaType)" }
+            if ($d.BusType) { $t += " ($($d.BusType))" }
+            $h = "$($d.HealthStatus)"
+            if ($h -eq 'Healthy') { $t += ' · salud: buena' } elseif ($h) { $t += " · salud: $h" }
+            Add-Row 'Discos' 'Disco' $t
+        }
+    } catch { }
+    try {
+        foreach ($v in @(Get-Volume -ErrorAction Stop | Where-Object { $_.DriveLetter -and $_.Size -gt 0 } | Sort-Object DriveLetter)) {
+            $free = [double]$v.SizeRemaining; $size = [double]$v.Size
+            Add-Row 'Discos' "Unidad $($v.DriveLetter):" ("$([math]::Round($free / 1GB)) GB libres de $([math]::Round($size / 1GB)) GB ($([int](100 * $free / $size)) %)")
+        }
+    } catch { }
+    return $rows.ToArray()
+}
+
+function Get-PcReportData([bool]$IncludeProcesses) {
+    Set-Busy 'Informe: leyendo el equipo...'
+    $hw = @(Get-PcHardware)
+    Set-Busy 'Informe: comprobando la seguridad...'
+    $sec = @(Get-SecurityChecks)
+    Set-Busy 'Informe: comprobando el estado para jugar...'
+    $game = @(Get-GamingChecks)
+    Set-Busy 'Informe: revisando lo que arranca solo...'
+    $auto = @(Get-AutostartEntries { param($m) Set-Busy "Informe: $m" })
+    $proc = @()
+    if ($IncludeProcesses) {
+        Set-Busy 'Informe: midiendo los procesos durante 5 segundos...'
+        $proc = @(Get-ProcessScan 5)
+    }
+    return [pscustomobject]@{ Fecha = Get-Date; Equipo = $hw; Seguridad = $sec; Juego = $game; Inicio = $auto; Procesos = $proc; ConProcesos = $IncludeProcesses }
+}
+
+function Protect-ReportText([string]$Text, [bool]$Private) {
+    # Sin marcar "Datos que te identifican", el nombre de usuario y el del equipo se sustituyen.
+    if ($Private -or -not $Text) { return $Text }
+    $t = $Text
+    if ($env:USERNAME) { $t = [regex]::Replace($t, '(?i)(\\Users\\)' + [regex]::Escape($env:USERNAME) + '(?=\\|$|\s|")', '$1<usuario>') }
+    if ($env:COMPUTERNAME) { $t = [regex]::Replace($t, '(?i)\b' + [regex]::Escape($env:COMPUTERNAME) + '\b', '<equipo>') }
+    return $t
+}
+
+function Get-ReportTweaks {
+    # Estado de los ajustes de Gaming y Limpieza (se calcula en la ventana: son lecturas rápidas del registro).
+    $out = @()
+    foreach ($group in @(@{ N = 'Gaming'; L = $script:GameTweaks }, @{ N = 'Limpieza'; L = $script:PrivTweaks })) {
+        foreach ($t in @($group.L)) {
+            $s = Get-TweakState $t
+            if (-not $s.Disponible) { continue }
+            $estado = 'Sin aplicar'
+            if ($s.Activo) { if (@(Get-TweakChanges $t).Count -gt 0) { $estado = 'Aplicado por RigWarden' } else { $estado = 'Ya estaba así' } }
+            $out += [pscustomobject]@{ Seccion = $group.N; Nombre = $t.Nombre; Estado = $estado }
+        }
+    }
+    return $out
+}
+
+function Join-Counts([object[]]$Parts, [string]$None) {
+    # Join-Counts @(@(1, 'problema', 'problemas'), @(2, 'aviso', 'avisos')) 'Todo correcto' -> "1 problema y 2 avisos"
+    $t = @()
+    foreach ($p in $Parts) { if ([int]$p[0] -gt 0) { if ([int]$p[0] -eq 1) { $t += "1 $($p[1])" } else { $t += "$($p[0]) $($p[2])" } } }
+    if ($t.Count -eq 0) { return $None }
+    if ($t.Count -eq 1) { return $t[0] }
+    return (($t[0..($t.Count - 2)] -join ', ') + ' y ' + $t[-1])
+}
+
+function ConvertTo-HtmlText([string]$Text) { return [System.Net.WebUtility]::HtmlEncode($Text) }
+
+function ConvertTo-PcReportHtml($Data, [object[]]$Tweaks, [object[]]$Changes, [bool]$Private) {
+    $e = { param($s) ConvertTo-HtmlText (Protect-ReportText "$s" $Private) }
+    $sb = New-Object System.Text.StringBuilder
+    function W([string]$s) { [void]$sb.Append($s) }
+    $pill = @{ 'Problema' = 'bad'; 'Sospechoso' = 'bad'; 'Atención' = 'warn'; 'Revisar' = 'warn'; 'Mejorable' = 'warn'; 'Correcto' = 'ok'; 'Normal' = 'ok'; 'Aplicado por RigWarden' = 'ok'; 'Ya estaba así' = 'off'; 'Sin aplicar' = 'off'; 'Info' = 'off' }
+
+    $secBad = @($Data.Seguridad | Where-Object { $_.Estado -eq 'Problema' }).Count
+    $secWarn = @($Data.Seguridad | Where-Object { $_.Estado -eq 'Atención' }).Count
+    $autoSus = @($Data.Inicio | Where-Object { $_.Riesgo -eq 'Sospechoso' })
+    $autoRev = @($Data.Inicio | Where-Object { $_.Riesgo -eq 'Revisar' })
+    $procSus = @($Data.Procesos | Where-Object { $_.Riesgo -eq 'Sospechoso' })
+    $procRev = @($Data.Procesos | Where-Object { $_.Riesgo -eq 'Revisar' })
+    $gameBad = @($Data.Juego | Where-Object { -not $_.Ok }).Count
+
+    W '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    W ("<title>Informe de RigWarden · " + $Data.Fecha.ToString('dd/MM/yyyy HH:mm') + '</title><style>')
+    W @'
+:root{--ink:#17212B;--muted:#5A6876;--line:#D9E0E6;--bg:#EDF1F4;--slate:#18232E;--accent:#0E9C78;--accent2:#2FD6A6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+header{background:var(--slate);color:#fff;padding:28px 0 24px}header .in,main{max-width:1000px;margin:0 auto;padding:0 28px}
+header .brand{color:var(--accent2);font-weight:600;letter-spacing:.2px}h1{font:600 28px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:6px 0 4px}
+header p{margin:0;color:#B3C0CB}main{padding-top:24px;padding-bottom:40px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px}.stat b{display:block;font-size:22px;line-height:1.2}.stat span{color:var(--muted)}
+.stat.bad b{color:#B4232F}.stat.warn b{color:#9A5B00}.stat.ok b{color:#1E7F4F}
+section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px}
+h2{font:600 18px/1.3 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:0 0 4px}section>p.note{margin:0 0 12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid #E6EBEF}
+th{color:var(--muted);font-weight:600;font-size:12px;border-top:0;background:#F5F7F9}td.k{color:var(--muted);width:170px;white-space:nowrap}
+.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:#E3F4EB;color:#1E7F4F}.warn{background:#FDF1DC;color:#9A5B00}.bad{background:#FBE4E6;color:#B4232F}.off{background:#EEF1F4;color:#6B7682}
+.why{color:var(--muted);font-size:13px;margin-top:4px}.cmd{font:12px/1.4 Consolas,"Cascadia Mono",monospace;color:#45525E;word-break:break-all}
+.empty{color:#1E7F4F;font-weight:600}footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+@media print{body{background:#fff}header{background:#fff;color:var(--ink);border-bottom:2px solid var(--ink)}header p{color:var(--muted)}section,.stat{break-inside:avoid}}
+'@
+    W '</style></head><body><header><div class="in"><div class="brand">RigWarden</div>'
+    W '<h1>Informe del PC</h1>'
+    W ('<p>Creado el ' + $Data.Fecha.ToString('dd/MM/yyyy') + ' a las ' + $Data.Fecha.ToString('HH:mm') + " con RigWarden $AppVersion")
+    if ($Private -and $env:COMPUTERNAME) { W (' · equipo ' + (ConvertTo-HtmlText $env:COMPUTERNAME) + ', usuario ' + (ConvertTo-HtmlText $env:USERNAME)) }
+    W '</p></div></header><main>'
+
+    # Resumen
+    W '<div class="summary">'
+    $c = 'ok'; if ($secBad -gt 0) { $c = 'bad' } elseif ($secWarn -gt 0) { $c = 'warn' }
+    W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($secBad, 'problema', 'problemas'), @($secWarn, 'aviso', 'avisos')) 'Todo correcto') + '</b><span>Seguridad</span></div>')
+    $c = 'ok'; if ($autoSus.Count -gt 0) { $c = 'bad' } elseif ($autoRev.Count -gt 0) { $c = 'warn' }
+    W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($autoSus.Count, 'sospechoso', 'sospechosos'), @($autoRev.Count, 'a revisar', 'a revisar')) 'Nada sospechoso') + "</b><span>Lo que arranca solo ($(@($Data.Inicio).Count) elementos)</span></div>")
+    if ($Data.ConProcesos) {
+        $c = 'ok'; if ($procSus.Count -gt 0) { $c = 'bad' } elseif ($procRev.Count -gt 0) { $c = 'warn' }
+        W ("<div class=`"stat $c`"><b>" + (Join-Counts @(@($procSus.Count, 'sospechoso', 'sospechosos'), @($procRev.Count, 'a revisar', 'a revisar')) 'Nada sospechoso') + "</b><span>Procesos en marcha ($(@($Data.Procesos).Count))</span></div>")
+    }
+    $c = 'ok'; if ($gameBad -gt 0) { $c = 'warn' }
+    W ("<div class=`"stat $c`"><b>" + (Join-Counts @(,@($gameBad, 'punto mejorable', 'puntos mejorables')) 'Todo correcto') + '</b><span>Estado para jugar</span></div>')
+    W '</div>'
+
+    # Equipo
+    W '<section><h2>Equipo</h2><p class="note">Componentes y versión de Windows.</p><table>'
+    foreach ($r in $Data.Equipo) { W ('<tr><td class="k">' + (& $e $r.Nombre) + '</td><td>' + (& $e $r.Valor) + '</td></tr>') }
+    W '</table></section>'
+
+    # Seguridad
+    W '<section><h2>Seguridad</h2><p class="note">Antivirus, protecciones de Windows y ajustes que suele tocar el malware.</p><table><tr><th>Estado</th><th>Comprobación</th><th>Resultado</th></tr>'
+    foreach ($s in @($Data.Seguridad | Sort-Object { Get-StateOrder $_.Estado })) {
+        $p = $pill[$s.Estado]; if (-not $p) { $p = 'off' }
+        W ("<tr><td><span class=`"pill $p`">" + (& $e $s.Estado) + '</span></td><td>' + (& $e $s.Nombre) + '</td><td>' + (& $e $s.Detalle) + '</td></tr>')
+    }
+    W '</table></section>'
+
+    # Arranque automático
+    W '<section><h2>Lo que arranca solo</h2><p class="note">Solo se muestran los elementos marcados para revisar o sospechosos; el resto es normal.</p>'
+    $list = @($autoSus + $autoRev)
+    if ($list.Count -eq 0) { W '<p class="empty">Nada sospechoso ni para revisar.</p>' }
+    else {
+        W '<table><tr><th>Riesgo</th><th>Elemento</th><th>Qué ejecuta y por qué está marcado</th></tr>'
+        foreach ($a in $list) {
+            $rev = ''; if ($script:Reviewed -and $script:Reviewed.Contains([string]$a.Id)) { $rev = ' <span class="pill off">Revisado por ti</span>' }
+            W ("<tr><td><span class=`"pill $($pill[$a.Riesgo])`">" + (& $e $a.Riesgo) + '</span></td><td>' + (& $e $a.Nombre) + '<div class="why">' + (& $e $a.Tipo) + ' · ' + (& $e $a.Estado) + '</div>' + $rev + '</td>')
+            W ('<td><div class="cmd">' + (& $e $a.Comando) + '</div><div class="why">' + ((@($a.Motivos) | ForEach-Object { & $e $_ }) -join '<br>') + '</div></td></tr>')
+        }
+        W '</table>'
+    }
+    W '</section>'
+
+    # Procesos
+    if ($Data.ConProcesos) {
+        W '<section><h2>Procesos en marcha</h2><p class="note">Los marcados para revisar o sospechosos, y los cinco que más CPU usaban durante la medición.</p>'
+        $list = @($procSus + $procRev)
+        if ($list.Count -eq 0) { W '<p class="empty">Ningún proceso sospechoso ni para revisar.</p>' }
+        else {
+            W '<table><tr><th>Riesgo</th><th>Proceso</th><th>Archivo y por qué está marcado</th></tr>'
+            foreach ($p in $list) {
+                W ("<tr><td><span class=`"pill $($pill[$p.Riesgo])`">" + (& $e $p.Riesgo) + '</span></td><td>' + (& $e $p.Proceso) + '<div class="why">' + (& $e $p.Firma) + '</div></td>')
+                W ('<td><div class="cmd">' + (& $e $p.Ruta) + '</div><div class="why">' + ((@($p.Motivos) | ForEach-Object { & $e $_ }) -join '<br>') + '</div></td></tr>')
+            }
+            W '</table>'
+        }
+        W '<table style="margin-top:12px"><tr><th>Más CPU</th><th>CPU</th><th>RAM</th><th>Fabricante</th></tr>'
+        foreach ($p in @($Data.Procesos | Sort-Object { [double]$_.CPU } -Descending | Select-Object -First 5)) {
+            W ('<tr><td>' + (& $e $p.Proceso) + '</td><td>' + (& $e "$($p.CPU) %") + '</td><td>' + (& $e "$($p.RAM) MB") + '</td><td>' + (& $e $p.Editor) + '</td></tr>')
+        }
+        W '</table></section>'
+    }
+
+    # Juego
+    W '<section><h2>Estado para jugar</h2><p class="note">RAM, gráfica, pantalla y espacio en disco.</p><table>'
+    foreach ($g in $Data.Juego) {
+        $p = 'ok'; $t = 'Correcto'; if (-not $g.Ok) { $p = 'warn'; $t = 'Mejorable' }
+        W ("<tr><td style=`"width:110px`"><span class=`"pill $p`">$t</span></td><td>" + (& $e $g.Texto) + '<div class="why">' + (& $e $g.Consejo) + '</div></td></tr>')
+    }
+    W '</table></section>'
+
+    # Ajustes
+    W '<section><h2>Ajustes de Gaming y Limpieza</h2><p class="note">"Aplicado por RigWarden" se puede deshacer desde su tarjeta.</p><table><tr><th>Sección</th><th>Ajuste</th><th>Estado</th></tr>'
+    foreach ($t in $Tweaks) { W ('<tr><td>' + (& $e $t.Seccion) + '</td><td>' + (& $e $t.Nombre) + "</td><td><span class=`"pill $($pill[$t.Estado])`">" + (& $e $t.Estado) + '</span></td></tr>') }
+    W '</table></section>'
+
+    # Cambios
+    W '<section><h2>Cambios hechos con RigWarden</h2><p class="note">Los últimos 30 que siguen aplicados, del más reciente al más antiguo.</p>'
+    if (@($Changes).Count -eq 0) { W '<p class="empty">RigWarden no ha cambiado nada en este equipo.</p>' }
+    else {
+        W '<table><tr><th>Fecha</th><th>Sección</th><th>Cambio</th></tr>'
+        foreach ($ch in $Changes) { W ('<tr><td style="white-space:nowrap">' + (& $e $ch.Fecha) + '</td><td>' + (& $e $ch.Modulo) + '</td><td>' + (& $e $ch.Descripcion) + '</td></tr>') }
+        W '</table>'
+    }
+    W '</section>'
+    W '<footer>Informe creado en este PC con RigWarden (github.com/Jvillado29/rigwarden). No se ha enviado a ningún sitio.</footer></main></body></html>'
+    return $sb.ToString()
+}
+
+function ConvertTo-PcReportText($Data, [bool]$Private) {
+    # Versión corta en texto, para pegarla en un chat o un correo.
+    $l = New-Object 'System.Collections.Generic.List[string]'
+    $l.Add("Informe de RigWarden $AppVersion · $($Data.Fecha.ToString('dd/MM/yyyy HH:mm'))")
+    $l.Add('')
+    foreach ($r in $Data.Equipo) { $l.Add("$($r.Nombre.TrimEnd(':')): $($r.Valor)") }
+    $l.Add('')
+    $sec = @($Data.Seguridad | Where-Object { $_.Estado -in @('Problema', 'Atención') })
+    if ($sec.Count -eq 0) { $l.Add('Seguridad: todo correcto.') } else { $l.Add('Seguridad:'); foreach ($s in $sec) { $l.Add("  [$($s.Estado)] $($s.Nombre): $($s.Detalle)") } }
+    $auto = @($Data.Inicio | Where-Object { $_.Riesgo -in @('Sospechoso', 'Revisar') })
+    if ($auto.Count -eq 0) { $l.Add('Arranque automático: nada sospechoso.') } else { $l.Add('Arranque automático:'); foreach ($a in $auto) { $l.Add("  [$($a.Riesgo)] $($a.Nombre): $($a.Comando)") } }
+    if ($Data.ConProcesos) {
+        $pr = @($Data.Procesos | Where-Object { $_.Riesgo -in @('Sospechoso', 'Revisar') })
+        if ($pr.Count -eq 0) { $l.Add('Procesos: nada sospechoso.') } else { $l.Add('Procesos:'); foreach ($p in $pr) { $l.Add("  [$($p.Riesgo)] $($p.Proceso): $($p.Ruta)") } }
+    }
+    $g = @($Data.Juego | Where-Object { -not $_.Ok })
+    if ($g.Count -gt 0) { $l.Add('Mejorable para jugar:'); foreach ($x in $g) { $l.Add("  $($x.Texto)") } }
+    return (Protect-ReportText ($l -join "`r`n") $Private)
+}
+
+function Get-ReportChanges {
+    return @(@(Read-JsonList $script:LogFile) | Where-Object { -not $_.Deshecho -and $_.Tipo -ne 'Info' } | Sort-Object Fecha -Descending | Select-Object -First 30)
+}
+
+function Start-PcReport {
+    $withProc = [bool]$script:UI.ChkRepProc.IsChecked
+    $private = [bool]$script:UI.ChkRepPrivate.IsChecked
+    Start-Background 'Creando el informe...' { param($p) Get-PcReportData $p } {
+        param($r)
+        $data = @($r)[0]
+        $private = [bool]$script:UI.ChkRepPrivate.IsChecked
+        $html = ConvertTo-PcReportHtml $data @(Get-ReportTweaks) @(Get-ReportChanges) $private
+        $dir = [Environment]::GetFolderPath('Desktop')
+        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { $dir = $script:DataDir }
+        $file = Join-Path $dir ('Informe RigWarden ' + $data.Fecha.ToString('yyyy-MM-dd HHmm') + '.html')
+        [IO.File]::WriteAllText($file, $html, (New-Object Text.UTF8Encoding($true)))
+        $script:LastReport = $file
+        $script:LastReportText = ConvertTo-PcReportText $data $private
+        $script:UI.BtnReportOpen.IsEnabled = $true
+        $script:UI.BtnReportCopy.IsEnabled = $true
+        $script:UI.TxtReportResult.Text = "Informe guardado en tu Escritorio: $([IO.Path]::GetFileName($file))"
+        Clear-Busy 'Informe creado.'
+        Start-Process $file
+    } @($withProc)
+}
+
 # --- Pestaña: Deshacer ------------------------------------------------------------------------
 function Update-UndoGrid {
     $t = New-Table @('Id', 'Fecha', 'Modulo', 'Descripcion', 'Estado')
@@ -3956,6 +4297,7 @@ function Start-RigWarden {
     $script:UI.TxtProcIntro.Text = $intro.Proc
     $script:UI.TxtSecIntro.Text  = $intro.Sec
     $script:UI.TxtCleanIntro.Text = $intro.Clean
+    $script:UI.TxtReportIntro.Text = $intro.Report
     $script:UI.TxtGameIntro.Text = $intro.Game
     $script:UI.TxtAppsIntro.Text = $intro.Apps
     $script:UI.TxtUndoIntro.Text = $intro.Undo
@@ -4000,6 +4342,11 @@ function Start-RigWarden {
     $script:UI.BtnTempScan.Add_Click({ Invoke-Safe { Show-TempInfo } })
     $script:UI.BtnTempClean.Add_Click({ Invoke-Safe { Start-TempClean } })
     Invoke-Safe { Update-CleanStatus }
+
+    # Informe
+    $script:UI.BtnReport.Add_Click({ Invoke-Safe { Start-PcReport } })
+    $script:UI.BtnReportOpen.Add_Click({ Invoke-Safe { if ($script:LastReport -and (Test-Path -LiteralPath $script:LastReport)) { Start-Process $script:LastReport } else { Show-Info 'No se encuentra el último informe. Crea uno nuevo.' } } })
+    $script:UI.BtnReportCopy.Add_Click({ Invoke-Safe { [System.Windows.Clipboard]::SetText($script:LastReportText); $script:UI.TxtStatus.Text = 'Resumen copiado: pégalo donde quieras con Ctrl+V.' } })
 
     # Gaming
     Build-GamePanel

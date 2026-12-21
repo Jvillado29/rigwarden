@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.7.0 · 21/12/2026
+
+- **Nueva pestaña Informe:** crea una página con el resumen del PC (componentes y versión de Windows, seguridad, lo que arranca solo y lo que conviene revisar, procesos, estado para jugar, ajustes y cambios hechos con RigWarden). Se guarda en el Escritorio y se abre en el navegador, desde donde se puede imprimir o guardar en PDF. Por defecto oculta tu nombre de usuario y el del equipo, para poder mandársela a otra persona. También se puede copiar un resumen corto en texto.
+- **Gaming:** la Programación de GPU acelerada por hardware (HAGS) ya no se recomienda ni se aplica con "Optimizar automáticamente" en gráficas AMD e Intel, porque en algunas provoca tirones y caídas de FPS. En NVIDIA sigue recomendada, porque la generación de fotogramas de DLSS la necesita.
+
 ## 0.6.2 · 21/12/2026
 
 - **Versiones publicadas:** a partir de ahora cada versión se publica como release en GitHub, con sus notas y el archivo descargable, solo si pasa antes las pruebas automáticas en Windows.
