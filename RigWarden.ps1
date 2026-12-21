@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.6.0'
+$AppVersion = '0.6.1'
 # Repositorio oficial:
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
 
@@ -1268,7 +1268,7 @@ $script:Xaml = @'
       </Setter>
     </Style>
     <Style TargetType="TabItem">
-      <Setter Property="Foreground" Value="#B3C0CB"/>
+      <Setter Property="Foreground" Value="#17212B"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
@@ -1278,15 +1278,19 @@ $script:Xaml = @'
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Rectangle x:Name="Bar" Width="3" Height="18" RadiusX="1.5" RadiusY="1.5" Fill="#2FD6A6" HorizontalAlignment="Left" Margin="-12,0,0,0" Visibility="Collapsed"/>
-                <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
-                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Ico" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Foreground="#B3C0CB"/>
+                <ContentPresenter x:Name="Hdr" Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" TextElement.Foreground="#B3C0CB"/>
               </Grid>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#203040"/><Setter Property="Foreground" Value="#E6ECF1"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#203040"/>
+                <Setter TargetName="Hdr" Property="TextElement.Foreground" Value="#E6ECF1"/>
+                <Setter TargetName="Ico" Property="Foreground" Value="#E6ECF1"/>
+              </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Bd" Property="Background" Value="#263A4C"/>
-                <Setter Property="Foreground" Value="White"/>
+                <Setter TargetName="Hdr" Property="TextElement.Foreground" Value="#FFFFFF"/>
                 <Setter TargetName="Ico" Property="Foreground" Value="#2FD6A6"/>
                 <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
               </Trigger>
@@ -1338,7 +1342,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="210" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtAutoDetail" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtAutoDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnAutoKeep" Content="Mantener (lo reconozco)" ToolTip="Lo marca como revisado. No cambia nada en el PC."/>
@@ -1380,7 +1384,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtProcDetail" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtProcDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnProcKill" Style="{StaticResource Danger}" Content="Finalizar proceso" ToolTip="Cierra el programa a la fuerza. Si vuelve a aparecer, revisa la pestaña Inicio automático."/>
@@ -1415,7 +1419,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtSecDetail" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtSecDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnSecFix" Style="{StaticResource Primary}" Content="Solucionar"/>

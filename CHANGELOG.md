@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.6.1 · 21/12/2026
+
+- **Corregido:** desde el rediseño, la descripción de Inicio automático, Procesos y Seguridad (qué es, por qué está marcado, qué hacer) se escribía en blanco sobre fondo blanco y no se veía.
+
 ## 0.6.0 · 21/12/2026
 
 - **La ventana ya no se congela:** analizar Inicio automático, medir los procesos, la comprobación de seguridad, consultar los programas instalados y calcular o borrar los temporales se hacen en segundo plano. Mientras tanto puedes seguir usando RigWarden; abajo se ve el progreso con una barra animada, y los botones de análisis se desactivan hasta que termina.
