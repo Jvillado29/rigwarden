@@ -146,7 +146,7 @@ if ($window) {
         $n = $node.Attributes | Where-Object { $_.LocalName -eq 'Name' } | Select-Object -First 1
         if ($n) { $script:UI[$n.Value] = $window.FindName($n.Value) }
     }
-    $used = @([regex]::Matches($code, '\$script:UI\.(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique | Where-Object { $_ -ne 'Window' })
+    $used = @([regex]::Matches($code, '\$script:UI\.(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique | Where-Object { $_ -notin @('Window', 'Values', 'Keys', 'Count', 'ContainsKey') })
     $missing = @($used | Where-Object { -not $script:UI[$_] })
     Test-That ($missing.Count -eq 0) 'Todos los controles que usa el código existen' ($missing -join ', ')
 
