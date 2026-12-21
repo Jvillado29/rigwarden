@@ -1,6 +1,6 @@
 name: Publicar versión
 
-# Se lanza al subir una etiqueta de versión (por ejemplo v0.6.2). Si las pruebas en Windows pasan,
+# Se lanza al crear una etiqueta de versión (por ejemplo v0.6.2), también desde "Draft a new release" en la web. Si las pruebas en Windows pasan,
 # crea la release en GitHub con sus notas del CHANGELOG y actualiza la rama "estable", que es la que
 # descarga el comando de instalación.
 on:
@@ -51,7 +51,14 @@ jobs:
       - name: Crear la release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" RigWarden.ps1 --title "RigWarden ${GITHUB_REF_NAME#v}" --notes-file notas.md --latest --verify-tag
+        run: |
+          # Si la release ya se creó a mano en la web, solo se le añade el archivo y las notas.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" RigWarden.ps1 --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "RigWarden ${GITHUB_REF_NAME#v}" --notes-file notas.md --latest
+          else
+            gh release create "$GITHUB_REF_NAME" RigWarden.ps1 --title "RigWarden ${GITHUB_REF_NAME#v}" --notes-file notas.md --latest --verify-tag
+          fi
 
       - name: Actualizar la rama estable
         run: git push --force origin "HEAD:refs/heads/estable"
