@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.6.2 · 21/12/2026
+
+- **Versiones publicadas:** a partir de ahora cada versión se publica como release en GitHub, con sus notas y el archivo descargable, solo si pasa antes las pruebas automáticas en Windows.
+- **Nuevo comando de instalación:** descarga la última versión publicada, sin esperas por la caché de GitHub y sin recibir cambios a medio probar:
+  `irm https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1 | iex`
+  El comando antiguo (con `main`) sigue funcionando, pero da la versión en desarrollo.
+
 ## 0.6.1 · 21/12/2026
 
 - **Corregido:** desde el rediseño, la descripción de Inicio automático, Procesos y Seguridad (qué es, por qué está marcado, qué hacer) se escribía en blanco sobre fondo blanco y no se veía.

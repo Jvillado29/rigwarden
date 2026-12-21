@@ -5,18 +5,19 @@
     y deshacer cualquier cambio. Pensada para usuarios sin conocimientos técnicos.
 
     Uso (PowerShell):
-        irm https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1 | iex
+        irm https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1 | iex
 
-    Versión 0.3: Inicio automático · Procesos · Seguridad · Gaming · Programas · Deshacer
+    Secciones: Inicio automático · Procesos · Seguridad · Limpieza · Gaming · Programas · Deshacer
 #>
 
 # ----------------------------------------------------------------------------------------------
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.6.1'
+$AppVersion = '0.6.2'
 # Repositorio oficial:
-$RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/main/RigWarden.ps1'
+# Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
+$RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1'
 
 # ----------------------------------------------------------------------------------------------
 #  Si se ejecuta como archivo en Windows PowerShell 5.1, se vuelve a cargar leyendo el archivo

@@ -1,0 +1,57 @@
+name: Publicar versión
+
+# Se lanza al subir una etiqueta de versión (por ejemplo v0.6.2). Si las pruebas en Windows pasan,
+# crea la release en GitHub con sus notas del CHANGELOG y actualiza la rama "estable", que es la que
+# descarga el comando de instalación.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Pruebas en Windows PowerShell 5.1
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar que la versión coincide con la etiqueta
+        shell: powershell
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          $code = [IO.File]::ReadAllText('RigWarden.ps1', [Text.Encoding]::UTF8)
+          if ($code -notmatch "\`$AppVersion = '([^']+)'") { throw 'No se encuentra la versión en RigWarden.ps1' }
+          if ($Matches[1] -ne $tag) { throw "La etiqueta ($tag) no coincide con la versión del script ($($Matches[1]))" }
+
+      - name: Ejecutar las pruebas
+        shell: powershell
+        run: .\tests\Pruebas.ps1
+
+  publicar:
+    name: Crear la release
+    needs: pruebas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preparar las notas
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" 'index($0, "## " v " ") == 1 { f = 1; next } /^## / && f { exit } f' CHANGELOG.md > notas.md
+          if ! grep -q '[^[:space:]]' notas.md; then echo "No hay notas para la versión $v en CHANGELOG.md"; exit 1; fi
+          printf '\n---\n\n**Para usarla**, abre PowerShell como administrador y ejecuta:\n\n```powershell\nirm https://raw.githubusercontent.com/%s/estable/RigWarden.ps1 | iex\n```\n' "$GITHUB_REPOSITORY" >> notas.md
+
+      - name: Crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" RigWarden.ps1 --title "RigWarden ${GITHUB_REF_NAME#v}" --notes-file notas.md --latest --verify-tag
+
+      - name: Actualizar la rama estable
+        run: git push --force origin "HEAD:refs/heads/estable"
