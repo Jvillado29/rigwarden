@@ -185,6 +185,37 @@ if ($window) {
         } catch { $err = $_.Exception.Message }
         Test-That ((-not $err) -and $out.Count -gt 0) "En segundo plano: $($job.N) ($($out.Count) resultados)" $err
     }
+
+    # Flujo completo como lo hace el usuario: analizar en segundo plano, seleccionar una fila y ver su descripción.
+    foreach ($tab in @(
+        @{ N = 'Inicio automático'; W = 'Get-AutostartEntries { param($m) Set-Busy $m }'; L = 'AutoList'; U = 'Update-AutoGrid'; G = 'GridAuto'; S = 'Show-AutoDetail'; T = 'TxtAutoDetail'; F = 'Get-SelectedAuto'; M = 'AutoById' },
+        @{ N = 'Procesos'; W = 'Get-ProcessScan 1'; L = 'ProcList'; U = 'Update-ProcGrid'; G = 'GridProc'; S = 'Show-ProcDetail'; T = 'TxtProcDetail'; F = 'Get-SelectedProc'; M = 'ProcById' },
+        @{ N = 'Seguridad'; W = 'Get-SecurityChecks'; L = 'SecList'; U = 'Update-SecGrid'; G = 'GridSec'; S = 'Show-SecDetail'; T = 'TxtSecDetail'; F = 'Get-SelectedSec'; M = 'SecById' }
+    )) {
+        $err = ''; $text = ''; $diag = ''
+        try {
+            $ps = New-BackgroundPowerShell
+            [void]$ps.AddScript($tab.W)
+            $items = @(); foreach ($r in $ps.Invoke()) { $items += $r }
+            $ps.Runspace.Dispose(); $ps.Dispose()
+            Set-Variable -Scope Script -Name $tab.L -Value @($items)
+            & $tab.U
+            $grid = $script:UI[$tab.G]
+            if ($grid.ItemsSource -and $grid.ItemsSource.RowFilter) { $grid.ItemsSource.RowFilter = '' }
+            $grid.SelectedIndex = 0
+            & $tab.S
+            $text = (@($script:UI[$tab.T].Inlines) | ForEach-Object { $_.Text }) -join ''
+            $sel = $grid.SelectedItem
+            if ($sel) {
+                $id = $sel.Row['Id']
+                $map = Get-Variable -Scope Script -Name $tab.M -ValueOnly
+                $k = @($map.Keys)[0]
+                $diag = "filas: $(@($grid.ItemsSource).Count); Id fila: '$id' ($($id.GetType().Name)); clave: '$k' ($($k.GetType().FullName)); encontrada: $($map.ContainsKey([string]$id))"
+            } else { $diag = 'no hay fila seleccionada' }
+        } catch { $err = $_.Exception.Message }
+        $ok = (-not $err) -and $text -and ($text -notlike 'Selecciona*')
+        Test-That $ok "$($tab.N): al seleccionar una fila aparece su descripción" "$err $diag texto: '$($text.Substring(0, [Math]::Min(60, $text.Length)))'"
+    }
     $window.Close()
 }
 
